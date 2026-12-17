@@ -28,7 +28,7 @@ No data are included. Download each dataset from its source:
 - **Arm20** (Australia, pasture, window features): https://github.com/Reza219/Animal_behavior_classification_Acc_GNSS. No licence stated; not redistributed here.
 - **PAMAP2, MHEALTH, DSADS, WISDM** (human activity): UCI Machine Learning Repository, CC BY 4.0.
 
-The corrupted MmCows test sets are not stored here: `src/gen_scenarios.py` regenerates them deterministically (seeds 0, 1, 2) from the MmCows data. Trained model checkpoints are available from the corresponding author on request. Corrupted MmCows test sets and models trained on MmCows are MmCows derivatives and fall under its CC BY-NC-SA 4.0 licence.
+The corrupted MmCows test sets are not stored here: `src/gen_scenarios.py` regenerates them deterministically (seeds 0, 1, 2) from the MmCows data. Trained model checkpoints for MmCows, PAMAP2, MHEALTH, DSADS and WISDM (2,055 runs) are attached to the `v1.0-submitted` release as `checkpoints_<dataset>.zip`, each run as `<run>/model.pt` and `<run>/summary.json`; `MANIFEST.csv` lists variant, kit, label fraction, fold, seed and the SHA-256 of every `model.pt`, and `SHA256SUMS.txt` the checksum of each zip. Run names follow `<variant>[_K<kit>]_lf<label fraction>_f<fold>_s<seed>`; `pretrain/model.pt` is the self-supervised pre-training checkpoint. Checkpoints trained on UFRO-Collar and Arm20 are not redistributed because those datasets carry no licence; they are available from the corresponding author on request. Corrupted MmCows test sets and models trained on MmCows are MmCows derivatives and fall under its CC BY-NC-SA 4.0 licence.
 
 ## Setup
 
