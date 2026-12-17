@@ -18,7 +18,7 @@ from model import ReliaFuse, edl_loss, ce_from_alpha, MODS, K
 from model import DS, SUB, RUNS_DIR, KEEP
 if DS == "pamap2":
     from p2_augment import augment
-elif DS in ("arm20c", "arm20e"):  # v7
+elif DS in ("arm20c", "arm20e"):  
     from a20_augment import augment
 elif DS in ("mhealth", "dsads", "wisdm", "ufro"):
     from hf_augment import augment

@@ -1,4 +1,4 @@
-"""Two further public benchmarks for the sensor-kit study (v4): DSADS and WISDM.
+"""Two further public benchmarks for the sensor-kit study: DSADS and WISDM.
 
 DSADS (Altun et al.; UCI 256): 8 subjects, 19 activities, 5 min each, five IMUs (torso, right arm, left arm, right leg,
   left leg; acc+gyro+mag = 9 ch) at 25 Hz, delivered as 5 s segments, which we join back into continuous streams.

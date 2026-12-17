@@ -23,28 +23,28 @@ elif DS == "mhealth":  # third benchmark (src/mh_prep.py): chest acc, ECG, ankle
     CTX_S = {m: 5 for m in HF}
     EXPECTED = {m: 25 for m in HF}
     STEM, WIN, RATE = 10, 5.0, 50.0
-elif DS == "dsads":  # v4 benchmark (src/ext_prep.py): five body-worn IMUs at 25 Hz, 5 s windows
+elif DS == "dsads":  # benchmark (src/ext_prep.py): five body-worn IMUs at 25 Hz, 5 s windows
     K = 19
     HF = {"torso": 9, "rarm": 9, "larm": 9, "rleg": 9, "lleg": 9}
     LF = {}
     CTX_S = {m: 5 for m in HF}
     EXPECTED = {m: 25 for m in HF}
     STEM, WIN, RATE = 5, 5.0, 25.0  # 0.2 s tokens
-elif DS == "wisdm":  # v4 benchmark: phone and watch accelerometer + gyroscope at 20 Hz, unsynchronised clocks, 10 s windows
+elif DS == "wisdm":  # benchmark: phone and watch accelerometer + gyroscope at 20 Hz, unsynchronised clocks, 10 s windows
     K = 18
     HF = {"pacc": 3, "pgyr": 3, "wacc": 3, "wgyr": 3}
     LF = {}
     CTX_S = {m: 10 for m in HF}
     EXPECTED = {m: 20 for m in HF}
     STEM, WIN, RATE = 10, 10.0, 20.0  # 0.5 s tokens
-elif DS == "ufro":  # v6 second cattle dataset (Morales-Vargas et al. 2025): two collar IMUs at 10 Hz, 5 s windows
+elif DS == "ufro":  # second cattle dataset (Morales-Vargas et al. 2025): two collar IMUs at 10 Hz, 5 s windows
     K = 4
     HF = {"bacc": 6, "bgyr": 3, "bori": 7, "macc": 3, "mgyr": 3, "mmag": 3}
     LF = {}
     CTX_S = {m: 5 for m in HF}
     EXPECTED = {m: 10 for m in HF}
     STEM, WIN, RATE = 5, 5.0, 10.0  # 0.5 s tokens
-elif DS in ("arm20c", "arm20e"):  # v7 third cattle dataset (Arablouei et al.): only per-window features are public -> one token per sensor
+elif DS in ("arm20c", "arm20e"):  # third cattle dataset (Arablouei et al.): only per-window features are public -> one token per sensor
     K = 5
     HF = {}
     LF = {"cacc": 6, "gnss": 3} if DS == "arm20c" else {"eacc": 9, "gnss": 3}

@@ -1,5 +1,5 @@
-"""v21 Inkscape finishing pass for Fig 1 and the graphical abstracts.
-Input: the matplotlib SVG (made from the v20 script). Output: an Inkscape SVG with named layers and clean,
+"""Inkscape finishing pass for Fig 1 and the graphical abstracts.
+Input: the matplotlib SVG (made by make_figures.py). Output: an Inkscape SVG with named layers and clean,
 editable text, then PDF/PNG exported by Inkscape 1.2 itself. No data or numbers are touched.
 Fixes done here (what a designer would do by hand in Inkscape):
   1. uneven line spacing inside multi-line labels (matplotlib spaces lines by glyph extents) -> one fixed leading per figure,

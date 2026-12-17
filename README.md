@@ -11,9 +11,12 @@ The tag `v1.0-submitted` is the exact code state of the submitted manuscript. La
 | Folder | What it holds |
 |---|---|
 | `src/` | Data preparation, the RELIA-Fuse model and baselines (`model.py`, `baselines.py`), training (`train.py`), corruption scenarios M1 to M6 (`gen_scenarios.py`, `eval_scen.py`), synergy index (`synergy.py`, `syn_ci.py`) |
-| `analysis/v7` to `analysis/v10` | Later analyses: opinion export, synergy ablations, cattle statistics, cost, Arm20 round, cross-farm test, power analysis, prior correction, disjoint-animal test, redundancy-aware rules, PID comparison |
+| `analysis/kits/` | Sensor-kit study: opinion export, synergy ablations, cattle statistics, cost, Arm20 round, cross-farm test, power analysis |
+| `analysis/prior/` | Prior-corrected Dempster and TMC rule versus product |
+| `analysis/redundancy/` | Disjoint-animal test, small-herd pilot, redundancy-aware evidential rules |
+| `analysis/pid/` | Comparison with partial information decomposition and conditional total correlation |
 | `analysis/kits53.csv` | Per-kit table (53 sensor kits) behind the rule figure |
-| `preregistration/` | The six time-stamped prediction files (rounds 1 to 6) and the SHA-256 hash of round 6 |
+| `preregistration/` | The six time-stamped prediction files (rounds 1 to 6) and the SHA-256 hash of round 6, unchanged since they were written |
 | `figures/` | Script that draws all paper figures from the results, and the Inkscape finishing script |
 
 ## Data
@@ -35,7 +38,7 @@ Python 3.10 or later, and a CUDA GPU for training (experiments ran on one NVIDIA
 pip install -r requirements.txt
 ```
 
-Scripts in `analysis/` read and write results under the folder given by the environment variable `RELIA_ROOT` (expected layout: `IF_fusion/` with `src/`, `data/`, `runs*/`, `results*/`, plus `v7/` to `v10/`). Paths use Windows separators.
+Scripts in `analysis/` read and write results under the folder given by the environment variable `RELIA_ROOT` (expected layout: `IF_fusion/` with `src/`, `data/`, `runs*/`, `results*/`, plus `kits/`, `prior/`, `redundancy/` and `pid/`). Paths use Windows separators.
 
 ## Typical run (MmCows)
 

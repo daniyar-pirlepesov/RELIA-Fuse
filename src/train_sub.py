@@ -9,7 +9,7 @@ variants:
   noaug     RELIA-Fuse trained without missingness augmentation (ablation)
   norelsup  RELIA-Fuse without the reliability BCE supervision (ablation)
 """
-import os as _os; RELIA_ROOT = _os.environ.get("RELIA_ROOT", ".")  # folder holding IF_fusion/, v7/, v8/, v9/, v10/
+import os as _os; RELIA_ROOT = _os.environ.get("RELIA_ROOT", ".")  # folder holding IF_fusion/, kits/, prior/, redundancy/, pid/
 import os, json, time, argparse
 import numpy as np, torch, torch.nn.functional as F
 from sklearn.metrics import f1_score
@@ -36,13 +36,13 @@ ap.add_argument("--lam2", type=float, default=0.3)
 ap.add_argument("--label_frac", type=float, default=1.0)
 ap.add_argument("--pretrained", default="")
 ap.add_argument("--tag", default="")
-ap.add_argument("--ntrain", type=int, default=0)  # v7: keep only this many training cows (chosen at random per fold, fixed by --subseed)
+ap.add_argument("--ntrain", type=int, default=0)  # keep only this many training cows (chosen at random per fold, fixed by --subseed)
 ap.add_argument("--subseed", type=int, default=0)
 a = ap.parse_args()
 torch.manual_seed(a.seed); np.random.seed(a.seed)
 dev = "cuda"
 
-WPATH = os.path.join(RELIA_ROOT + r"\IF_fusion", "data", SUB, "windows.npz") if SUB else os.path.join(RELIA_ROOT + r"\IF_fusion", "data", "windows", "labelled_s10.npz")  # v7: read-only original data
+WPATH = os.path.join(RELIA_ROOT + r"\IF_fusion", "data", SUB, "windows.npz") if SUB else os.path.join(RELIA_ROOT + r"\IF_fusion", "data", "windows", "labelled_s10.npz")  # read-only original data
 W = dict(np.load(WPATH))
 cow = W["cow"]
 NG = int(cow.max()) + 1
@@ -57,7 +57,7 @@ if a.label_frac < 1:  # contiguous time blocks per cow, so the subset is realist
         s = rng.integers(0, len(ix) - n + 1)
         keep.append(ix[s:s + n])
     tr = np.concatenate(keep)
-if a.ntrain:  # v7 cow subsampling
+if a.ntrain:  # cow subsampling
     pool = np.array(sorted(set(np.unique(cow[tr]))))
     keepc = np.random.default_rng(1000 * a.subseed + a.fold).choice(pool, a.ntrain, replace=False)
     tr = tr[np.isin(cow[tr], keepc)]

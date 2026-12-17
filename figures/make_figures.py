@@ -1,13 +1,13 @@
-"""RELIA-Fuse v19b figures (v19 with every label clear of data and other labels): v17 layout + on-data notes, one cattle accent colour, result headlines. Same data and numbers as v15; redrawn in the style of top-journal figures:
+"""RELIA-Fuse paper figures, drawn from the saved results:
 7 pt text (8 pt bold panel letters), direct labels instead of legend boxes, one highlighted message per
 figure with context in grey, short box labels with the detail left to the caption, grouped row labels.
 
-usage:  python make_figs_v19.py  ROOT  KITS_CSV  [OUT]
+usage:  python make_figures.py  ROOT  KITS_CSV  [OUT]
   ROOT      folder IF_fusion (results/, results_p2/, runs/), e.g. RELIA_ROOT + r"/IF_fusion"
   KITS_CSV  kits53.csv
-  OUT       output folder (default: figures_v19 next to this script)
+  OUT       output folder (default: figures_out next to this script)
 """
-import os as _os; RELIA_ROOT = _os.environ.get("RELIA_ROOT", ".")  # folder holding IF_fusion/, v7/, v8/, v9/, v10/
+import os as _os; RELIA_ROOT = _os.environ.get("RELIA_ROOT", ".")  # folder holding IF_fusion/, kits/, prior/, redundancy/, pid/
 import glob, json, os, sys
 from pathlib import Path
 import numpy as np, pandas as pd, matplotlib
@@ -18,7 +18,7 @@ from matplotlib.patches import Rectangle
 from scipy.stats import spearmanr, t as tdist
 
 ROOT, KITS = Path(sys.argv[1]), Path(sys.argv[2])
-OUT = Path(sys.argv[3]) if len(sys.argv) > 3 else Path(__file__).with_name("figures_v23b")
+OUT = Path(sys.argv[3]) if len(sys.argv) > 3 else Path(__file__).with_name("figures_out")
 OUT.mkdir(parents=True, exist_ok=True)
 CHECK = OUT / "_check_png"; CHECK.mkdir(exist_ok=True); (OUT / "svg").mkdir(exist_ok=True)
 TW = 5.40                                     # elsarticle preprint \textwidth (390 pt)
@@ -299,8 +299,8 @@ def headline(a, title, sub, y=1.16, x=0.0):
     a.text(x, y - 0.015, sub, transform=a.transAxes, fontsize=FS, color=MID, ha="left", va="top")
 
 
-# =========================================================== Fig. 2: synergy rule (textwidth; v21b)
-# v21b: panel b is a dot plot with its own x scale per domain (cattle differences were too small to see on a shared
+# =========================================================== Fig. 2: synergy rule (textwidth)
+# panel b is a dot plot with its own x scale per domain (cattle differences were too small to see on a shared
 # 0-0.06 axis); every rule has the same mark, so the synergy rule no longer looks thinner; letters sit 0.17 in left
 # of their headlines, so "b" is clear of panel a; the headline is true for every row ("best on cattle").
 style()
