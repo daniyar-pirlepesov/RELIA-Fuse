@@ -28,7 +28,7 @@ No data are included. Download each dataset from its source:
 - **Arm20** (Australia, pasture, window features): https://github.com/Reza219/Animal_behavior_classification_Acc_GNSS. No licence stated; not redistributed here.
 - **PAMAP2, MHEALTH, DSADS, WISDM** (human activity): UCI Machine Learning Repository, CC BY 4.0.
 
-Corrupted MmCows test sets and models trained on MmCows are MmCows derivatives and fall under its CC BY-NC-SA 4.0 licence.
+The corrupted MmCows test sets are not stored here: `src/gen_scenarios.py` regenerates them deterministically (seeds 0, 1, 2) from the MmCows data. Trained model checkpoints are available from the corresponding author on request. Corrupted MmCows test sets and models trained on MmCows are MmCows derivatives and fall under its CC BY-NC-SA 4.0 licence.
 
 ## Setup
 
