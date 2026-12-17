@@ -1,4 +1,4 @@
-"""Uncertainty for the synergy test (v6).
+"""Uncertainty for the synergy test.
 
 For every kit in results_red/rule_test_42.csv (+ ufro kits if present):
   * per held-out unit synergy d_c = F_joint,c - F_product,c (out-of-group GBM posteriors, cached by synergy.py)
