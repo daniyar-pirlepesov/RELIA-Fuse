@@ -20,6 +20,9 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, "data", "cache")
+WINDOWS = os.path.join(ROOT, "data", "windows", "labelled_s10.npz")  # clean labelled windows (build_windows.py)
+SCEN = os.path.join(ROOT, "data", "scen")         # corrupted test sets M1-M5 (gen_scenarios.py)
+SCEN_M6 = os.path.join(ROOT, "data", "scen_m6")   # silent-fault test sets M6 with fault manifest (gen_m6.py)
 META = json.load(open(os.path.join(CACHE, "meta.json")))
 COWS, DAYS = META["cows"], META["days"]
 LABEL_DAY = "0725"
@@ -216,29 +219,65 @@ class Missingness:
             m = mask()[::60]
             mn[m, sl] = np.nan
 
-    def _silent(self, hf, uwb, nt, mn, r):
+    FAULT_GROUPS = ["imu", "head", "baro", "uwb", "ntemp", "ankle", "cbt", "thi"]  # same order as MODS
+    FAULT_KINDS = ["stuck", "noise", "drift"]
+
+    def _silent(self, hf, uwb, nt, mn, r, a=None):
         """Each modality is faulty w.p. p; fault type uniform in {stuck, noise, drift}.
         stuck: frozen at one value all day; noise: + N(0, 1 sd); drift: bias ramping 0 -> 2 sd over the day.
-        Applied in place to raw values; validity masks are untouched, so the fault is silent."""
-        def fault(x, rows=None):
+        Applied in place to raw values; validity masks and timestamps are untouched, so the fault is silent.
+
+        Stuck fault (corrected after v1.0-submitted): the earlier stuck branch copied a whole donor row, NaNs
+        included, to every time point, which filled natural gaps (valid donor) or erased all observations
+        (missing donor). Now the donor is the observed row (all affected channels finite) nearest to the randomly
+        drawn row, and the stuck value is written only into entries that were observed, so every NaN stays NaN.
+        The random-number stream is unchanged (no extra draws), so which streams are faulted, the fault types,
+        the noise and the drift are identical to the v1.0-submitted M6 sets; only the stuck branch changes.
+        Each decision is logged in self.manifest (one row per stream group): the injected-fault ground truth."""
+        self.manifest = []
+
+        def fault(x, name):
+            rec = dict(group=name, faulted=1, fault_type="empty", donor_drawn=-1, donor_index=-1,
+                       n_rows=int(len(x)), n_obs_entries=int(np.isfinite(x).sum()) if x.size else 0)
             if x.size == 0:
-                return
-            kind = r.integers(3)
-            sd = np.nanstd(x, 0, keepdims=True)
+                return rec
+            kind = int(r.integers(3))
+            rec["fault_type"] = self.FAULT_KINDS[kind]
+            with np.errstate(all="ignore"):
+                import warnings
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    sd = np.nanstd(x, 0, keepdims=True)
             n = len(x)
             if kind == 0:
-                x[:] = x[min(int(r.integers(n)), n - 1)]
+                i0 = min(int(r.integers(n)), n - 1)
+                rec["donor_drawn"] = i0
+                fin = np.isfinite(x)
+                ok = np.flatnonzero(fin.all(1))
+                if len(ok) == 0:
+                    rec["fault_type"] = "stuck_no_valid_donor"   # nothing observed: cannot receive the fault
+                    return rec
+                j = int(ok[np.argmin(np.abs(ok - i0))])
+                rec["donor_index"] = j
+                val = x[j].copy()
+                x[:] = np.where(fin, val[None, :], x)
             elif kind == 1:
                 x += r.normal(0, 1, x.shape).astype(x.dtype) * sd
             else:
-                x += (np.linspace(0, 2, n)[:, None] * sd * r.choice([-1, 1])).astype(x.dtype)
+                sgn = r.choice([-1, 1])
+                rec["drift_sign"] = int(sgn)
+                x += (np.linspace(0, 2, n)[:, None] * sd * sgn).astype(x.dtype)
+            return rec
         groups = [(hf, slice(0, 6)), (hf, slice(6, 11)), (hf, slice(11, 12)), (uwb, slice(1, 4)), (nt, slice(1, 2)),
                   (mn, slice(0, 4)), (mn, slice(4, 5)), (mn, slice(5, 6))]
-        for arr, sl in groups:
+        for name, (arr, sl) in zip(self.FAULT_GROUPS, groups):
             if r.random() < self.p:
-                sub = arr[:, sl]
-                fault(sub)
+                sub = np.array(arr[:, sl], copy=True)
+                self.manifest.append(fault(sub, name))
                 arr[:, sl] = sub
+            else:
+                self.manifest.append(dict(group=name, faulted=0, fault_type="none", donor_drawn=-1, donor_index=-1,
+                                          n_rows=int(len(arr)), n_obs_entries=-1))
 
     def _uwb_zone(self, uwb, r):
         """UWB fixes inside the feed zone are dropped with prob p, others with prob p/4;

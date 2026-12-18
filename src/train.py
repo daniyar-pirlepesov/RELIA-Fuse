@@ -37,16 +37,34 @@ ap.add_argument("--lam2", type=float, default=0.3)
 ap.add_argument("--label_frac", type=float, default=1.0)
 ap.add_argument("--pretrained", default="")
 ap.add_argument("--tag", default="")
+# options for nested selection (nested_train.py) and the strict-label set (label_audit.py); defaults keep the standard protocol
+ap.add_argument("--windows", default="", help="window file, or folder with one .npy per field (default: clean labelled windows)")
+ap.add_argument("--keep", default="", help=".npy boolean over windows; windows outside are dropped everywhere")
+ap.add_argument("--train_cows", default="", help="comma list; with --val_cow/--test_cow overrides the fold rule")
+ap.add_argument("--val_cow", type=int, default=-1)
+ap.add_argument("--test_cow", type=int, default=-1)
+ap.add_argument("--out", default="", help="run directory (default runs/<name>)")
 a = ap.parse_args()
 torch.manual_seed(a.seed); np.random.seed(a.seed)
 dev = "cuda"
 
-WPATH = os.path.join(ROOT, "data", SUB, "windows.npz") if SUB else os.path.join(ROOT, "data", "windows", "labelled_s10.npz")
-W = dict(np.load(WPATH))
+WPATH = os.path.join(ROOT, "data", SUB, "windows.npz") if SUB else (a.windows or os.path.join(ROOT, "data", "windows", "labelled_s10.npz"))
+if os.path.isdir(WPATH):  # nested selection: one .npy per field
+    W = {f[:-4]: np.load(os.path.join(WPATH, f)) for f in os.listdir(WPATH) if f.endswith(".npy")}
+else:
+    W = dict(np.load(WPATH))
+if a.keep:
+    kp = np.load(a.keep)
+    W = {k: v[kp] for k, v in W.items()}
 cow = W["cow"]
 NG = int(cow.max()) + 1
 te_c, va_c = a.fold, (a.fold + 1) % NG
 tr = np.where((cow != te_c) & (cow != va_c))[0]
+if a.train_cows:
+    te_c, va_c = a.test_cow, a.val_cow
+    tr_list = [int(c) for c in a.train_cows.split(",")]
+    tr = np.where(np.isin(cow, tr_list))[0]
+    assert te_c not in tr_list and va_c not in tr_list
 if a.label_frac < 1:  # contiguous time blocks per cow, so the subset is realistic
     rng = np.random.default_rng(a.seed)
     keep = []
@@ -147,11 +165,18 @@ p, u, r = predict(te)
 f1 = macro_f1(W["y"][te], p.argmax(1))
 ktag = "" if KEEP == MODS else "_K" + "-".join(KEEP)
 name = f"{a.variant}{a.tag}{ktag}_lf{a.label_frac}_f{a.fold}_s{a.seed}"
-od = os.path.join(ROOT, RUNS_DIR, name)
+od = a.out or os.path.join(ROOT, RUNS_DIR, name)
 os.makedirs(od, exist_ok=True)
 torch.save(best_state, os.path.join(od, "model.pt"))
 np.savez(os.path.join(od, "test_clean.npz"), p=p, u=u, r=r, y=W["y"][te], end=W["end"][te])
-json.dump(dict(vars(a), test_f1=float(f1), val_best=float(best), log=log), open(os.path.join(od, "summary.json"), "w"), indent=1)
+extra = {}
+if a.variant == "grud":  # log the learned input-decay parameters
+    extra = dict(grud_gx=net.gx.detach().cpu().tolist(), grud_bx=net.bx.detach().cpu().tolist())
+if a.variant == "brits":
+    extra = dict(brits_f_gx=net.f.gx.detach().cpu().tolist(), brits_b_gx=net.b.gx.detach().cpu().tolist())
+json.dump(dict(vars(a), test_f1=float(f1), val_best=float(best), log=log, train_cows=sorted(set(cow[tr].tolist())),
+               val_cow=int(va_c), test_cow=int(te_c), n_train=int(len(tr)), seconds=round(time.time() - t0, 1), **extra),
+          open(os.path.join(od, "summary.json"), "w"), indent=1)
 print("TEST macro-F1", round(f1, 4), "| val", round(best, 4))
 
 
