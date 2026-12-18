@@ -73,7 +73,7 @@ A.to_csv(os.path.join(V, "kits53_export.csv"), index=False)
 E = pd.DataFrame(dict(dataset=A.ds, domain=np.where(A.cattle, "cattle", "human"), round=A["round"].astype(int), kit=A.kit, M=A.M, Syn=A.syn,
                       Syn_lo=A.syn_lo, Syn_hi=A.syn_hi, Ind=A.ind, F_dempster=A.tmc, F_attention=A.equal, F_lavg=A.lavg, gap=A.gap,
                       gap_lo=A.gap_lo, gap_hi=A.gap_hi, seeds=A.seeds.astype(int), sign_rule_right=A.sign_right.astype(int)))
-E.round(4).to_csv(os.path.join(V, "kits53_export.csv"), index=False)
+E.round(4).to_csv(os.path.join(V, "kits53_compact.csv"), index=False)  # full table stays in kits53_export.csv (read by analysis/pid, analysis/redundancy)
 # (2) ablation with 17 cattle kits
 preds = ["Syn_F1_GBM", "Syn_LL_GBM", "Syn_LL_GBM_pc", "Syn_F1_LR", "Syn_LL_LR", "M", "rho", "best_single", "C", "redundancy", "rate_div"]
 signable = {"Syn_F1_GBM", "Syn_LL_GBM", "Syn_LL_GBM_pc", "Syn_F1_LR", "Syn_LL_LR", "C"}
