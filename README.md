@@ -47,6 +47,8 @@ Scripts in `analysis/` read and write results under the folder given by the envi
 ```
 cd src
 python preprocess.py           # MmCows sensor files -> data/cache
+python preprocess_ref.py       # reference barometer (fixed tags T13/T14) -> data/cache/ref_<day>/ref_pressure.npy
+python check_baro.py           # fails if any cow-day has no reference or an empty pressure differential
 python build_windows.py        # windows at native rates
 python train.py --variant relia --fold 0 --seed 0
 python gen_scenarios.py        # corruption scenarios M1-M5 -> data/scen
@@ -55,6 +57,14 @@ python eval_all.py evalA "relia=relia_lf1.0@../runs" "equal=equal_lf1.0@../runs"
 python run_gbm.py              # GBM baseline
 python eval_gbm.py             # GBM on the same test sets
 python synergy.py "imu,uwb"    # synergy index of a sensor kit (one or more kits, streams comma-separated)
+```
+
+**Do not skip `preprocess_ref.py`.** The pressure stream is the cow's pressure minus the reference barometer. Without `data/cache/ref_<day>/ref_pressure.npy` the pressure differential is set to missing for every window, without an error, so every model is trained and tested without pressure. `check_baro.py` stops with an error if this happens.
+
+Smoke test with one fold (after unpacking `checkpoints_mmcows.zip` from the release into `runs/`). It scores RELIA-Fuse-H on the clean data of cow C01 and writes `results/smoke_metrics.csv` with one row per seed. The expected `macro_f1` values are 0.8018 (seed 0) and 0.8180 (seed 1). A much lower value usually means the pressure stream is missing (see above).
+
+```
+python eval_all.py smoke "relia3=relia3_lf1.0@../runs" --folds 0-0 --scen clean
 ```
 
 Revised analyses:
