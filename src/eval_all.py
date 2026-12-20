@@ -9,17 +9,26 @@ Differences from eval_scen.py:
   * a spec ending in @legacy builds the model with the baselines.py given by LEGACY_BASELINES (e.g. the file from
     the v1.0-submitted tag), so grid-baseline checkpoints trained with that code are evaluated exactly as trained.
 
-usage: python eval_all.py <out_tag> <spec> [<spec> ...] [--folds 0-9] [--scen clean,M1,..,M6]
+usage: python eval_all.py <out_tag> <spec> [<spec> ...] [--folds 0-9] [--scen clean,M1,..,M6] [--resume]
   spec = name=prefix@rundir[@legacy]  e.g. relia3=relia3_lf1.0@../runs   grud=grud_lf1.0@../runs
-writes results/<out_tag>_metrics.csv and results/preds/<out_tag>/<name>_f<fold>_s<seed>.npz
+writes results/<out_tag>_metrics.csv, results/<out_tag>_metrics.run.json (method list, scenarios, severities,
+scenario seeds, source hashes) and results/preds/<out_tag>/<name>_f<fold>_s<seed>.npz
+
+Output tags are never reused silently. If results/<out_tag>_metrics.csv exists, the script stops unless --resume is
+given. With --resume the stored run record must match the current method specs, scenario list, severities, seeds and
+source hashes; a fold is skipped only if its rows are exactly the expected key set
+(method, fold, model seed, scenario, severity, scenario seed), with no missing, extra or duplicated key, and every
+prediction file of the fold exists. A fold that fails the check is recomputed (its old rows are dropped).
+Use a new out_tag whenever the method list, data version or scenario list changes.
 """
-import os, sys, glob, json, time, importlib.util
+import os, sys, glob, json, time, hashlib, importlib.util
 import numpy as np, pandas as pd, torch
 from data import ROOT, WINDOWS, SCEN, SCEN_M6
 from metrics import macro_f1, ece, nll, risk_coverage, coverage_by_class
 from sklearn.metrics import balanced_accuracy_score
 from gen_scenarios import SEVS, SEEDS
 import baselines as BL_NEW
+from fingerprint import sha256_file
 
 dev = "cuda"
 RES = os.path.join(ROOT, "results")
@@ -37,18 +46,72 @@ def legacy_baselines():
 
 
 def parse(argv):
-    specs, folds, scen = [], list(range(10)), ["clean", "M1", "M2", "M3", "M4", "M5", "M6"]
+    specs, folds, scen, resume = [], list(range(10)), ["clean", "M1", "M2", "M3", "M4", "M5", "M6"], False
     it = iter(argv)
     for a in it:
         if a == "--folds":
             f0, f1 = map(int, next(it).split("-")); folds = list(range(f0, f1 + 1))
         elif a == "--scen":
             scen = next(it).split(",")
+        elif a == "--resume":
+            resume = True
         else:
             name, rest = a.split("=", 1)
             parts = rest.split("@")
             specs.append(dict(name=name, prefix=parts[0], rundir=parts[1], old=len(parts) > 2 and parts[2] == "legacy"))
-    return specs, folds, scen
+    names = [s["name"] for s in specs]
+    assert len(set(names)) == len(names), "method names must be unique"
+    return specs, folds, scen, resume
+
+
+KEY = ["method", "fold", "model_seed", "scenario", "severity", "seed"]
+
+
+def checkpoints(sp, f):
+    """(seed, run folder) of every checkpoint of spec sp on fold f."""
+    out = []
+    for r in sorted(glob.glob(os.path.join(sp["rundir"], sp["prefix"] + f"_f{f}_s*"))):
+        out.append((json.load(open(os.path.join(r, "summary.json")))["seed"], r))
+    return out
+
+
+def expected_keys(specs, f, scen):
+    keys = set()
+    for sp in specs:
+        for seed, _ in checkpoints(sp, f):
+            for sc in scen:
+                for sev, sd in ([(0.0, 0)] if sc == "clean" else [(sev, sd) for sev in SEVS for sd in SEEDS]):
+                    keys.add((sp["name"], f, int(seed), sc, float(sev), int(sd)))
+    return keys
+
+
+def fold_complete(done, specs, f, scen, pdir):
+    g = done[done.fold == f]
+    have = [(r.method, int(r.fold), int(r.model_seed), r.scenario, float(r.severity), int(r.seed)) for r in g[KEY].itertuples(index=False)]
+    exp = expected_keys(specs, f, scen)
+    if not exp or len(have) != len(set(have)) or set(have) != exp:
+        return False, f"{len(have)} rows ({len(have) - len(set(have))} duplicated), expected {len(exp)}; " \
+                      f"missing {len(exp - set(have))}, unexpected {len(set(have) - exp)}"
+    for sp in specs:
+        for seed, _ in checkpoints(sp, f):
+            if not os.path.exists(os.path.join(pdir, f"{sp['name']}_f{f}_s{seed}.npz")):
+                return False, f"prediction file of {sp['name']} seed {seed} missing"
+    return True, ""
+
+
+def run_record(specs, scen):
+    here = os.path.dirname(os.path.abspath(__file__))
+    src = {}
+    for fn in ("eval_all.py", "data.py", "metrics.py", "model.py", "baselines.py", "gen_scenarios.py"):
+        src[fn] = hashlib.sha256(open(os.path.join(here, fn), "rb").read()).hexdigest()
+    if any(s["old"] for s in specs):
+        src["LEGACY_BASELINES"] = hashlib.sha256(open(os.environ["LEGACY_BASELINES"], "rb").read()).hexdigest()
+    data = {"windows": sha256_file(WINDOWS)}
+    for nm, d in (("scen_m6", SCEN_M6), ("scen", SCEN)):
+        fpj = os.path.join(d, "FINGERPRINT.json")
+        data[nm] = sha256_file(fpj) if os.path.exists(fpj) else "no fingerprint"
+    return dict(specs=[dict(s) for s in specs], scen=list(scen), sevs=[float(s) for s in SEVS], seeds=[int(s) for s in SEEDS],
+                sources=src, data=data)
 
 
 def test_sets(W, fold, scen):
@@ -75,16 +138,32 @@ def predict(net, X):
 
 
 def main():
-    specs, folds, scen = parse(sys.argv[2:])
+    specs, folds, scen, resume = parse(sys.argv[2:])
     tag = sys.argv[1]
+    pdir = os.path.join(RES, "preds", tag)
+    out_csv = os.path.join(RES, f"{tag}_metrics.csv"); rec_json = os.path.join(RES, f"{tag}_metrics.run.json")
+    rec = run_record(specs, scen)
+    done = None
+    if os.path.exists(out_csv):
+        if not resume:
+            sys.exit(f"{out_csv} exists. Use a new output tag, or --resume to continue the same run.")
+        old = json.load(open(rec_json)) if os.path.exists(rec_json) else None
+        if old != json.loads(json.dumps(rec)):
+            sys.exit(f"--resume refused: {rec_json} is missing or records a different method list, scenario list, "
+                     "severities, seeds, data or source code. Use a new output tag.")
+        done = pd.read_csv(out_csv)
+    os.makedirs(pdir, exist_ok=True)
+    json.dump(rec, open(rec_json, "w"), indent=1)
     W = dict(np.load(WINDOWS))
-    pdir = os.path.join(RES, "preds", tag); os.makedirs(pdir, exist_ok=True)
-    out_csv = os.path.join(RES, f"{tag}_metrics.csv")
-    done = pd.read_csv(out_csv) if os.path.exists(out_csv) else None
     rows = [] if done is None else done.to_dict("records")
     for f in folds:
-        if done is not None and (done.fold == f).any():
-            print("fold", f, "already done", flush=True); continue
+        if done is not None:
+            ok, why = fold_complete(done, specs, f, scen, pdir)
+            if ok:
+                print("fold", f, "complete (exact key set verified), skipped", flush=True); continue
+            if (done.fold == f).any():
+                print("fold", f, "incomplete:", why, "-> recomputing", flush=True)
+                rows = [r for r in rows if r["fold"] != f]
         t0 = time.time()
         models = []
         for sp in specs:
