@@ -10,7 +10,7 @@ The tag `v1.0-submitted` is the exact code state of the originally submitted man
 
 | Folder | What it holds |
 |---|---|
-| `src/` | Data preparation, the RELIA-Fuse model and baselines (`model.py`, `baselines.py`), training (`train.py`), corruption scenarios M1 to M5 (`gen_scenarios.py`) and M6 silent faults with fault manifest (`gen_m6.py`), evaluation (`eval_all.py`, `eval_gbm.py`, `eval_scen.py`, `gain90_tests.py`), injected-fault detection (`detect_injected.py`), nested operator selection (`nested_prep.py`, `nested_train.py`), label and scenario audits (`label_audit.py`, `m4_check.py`), unit checks of the repairs (`check_fixes.py`), synergy index (`synergy.py`, `syn_ci.py`) |
+| `src/` | Data preparation, the RELIA-Fuse model and baselines (`model.py`, `baselines.py`), training (`train.py`), corruption scenarios M1 to M5 (`gen_scenarios.py`) and M6 silent faults with fault manifest (`gen_m6.py`), evaluation (`eval_all.py`, `eval_gbm.py`, `eval_scen.py`, `gain90_tests.py`), injected-fault detection (`detect_injected.py`), nested operator selection (`nested_prep.py`, `nested_train.py`, `nested_syn_perfold.py`), label and scenario audits (`label_audit.py`, `m4_check.py`), unit checks of the repairs (`check_fixes.py`), cache fingerprints (`fingerprint.py`), synergy index (`synergy.py`, `syn_ci.py`). `mmcows_table.py` is historical: it computes Gain@90 on clean data from the v1.0 `scen_*.csv` files and is not the paper's Gain@90 endpoint (use `gain90_tests.py`) |
 | `analysis/kits/` | Sensor-kit study: opinion export, synergy ablations, cattle statistics, cost, Arm20 round, cross-farm test, power analysis |
 | `analysis/prior/` | Prior-corrected Dempster and TMC rule versus product |
 | `analysis/redundancy/` | Disjoint-animal test, small-herd pilot, redundancy-aware evidential rules |
@@ -30,11 +30,11 @@ No data are included. Download each dataset from its source:
 
 The corrupted MmCows test sets (900 files, about 22 GB) are not stored here or in the release: they are regenerated deterministically (seeds 0, 1, 2) from the MmCows data. `src/gen_scenarios.py` writes M1 to M5 to `data/scen/`; `src/gen_m6.py` writes M6 (silent faults) to `data/scen_m6/`, together with the injected-fault manifest `results/m6_fault_manifest.csv` and a check that every clean/M6 pair has identical validity masks and token ages. (`WITH_M6=1` still makes `gen_scenarios.py` add M6 to `data/scen/`, with the same corrected generator.)
 
-Trained model checkpoints for MmCows, PAMAP2, MHEALTH, DSADS and WISDM (2,055 runs) are attached to the `v1.0-submitted` release as `checkpoints_<dataset>.zip`, each run as `<run>/model.pt` and `<run>/summary.json`; `MANIFEST.csv` lists variant, kit, label fraction, fold, seed and the SHA-256 of every `model.pt`, and `SHA256SUMS.txt` the checksum of each zip. Run names follow `<variant>[_K<kit>]_lf<label fraction>_f<fold>_s<seed>`; `pretrain/model.pt` is the self-supervised pre-training checkpoint. The `v1.1-submitted` release adds `checkpoints_mmcows_repaired_baselines.zip` (GRU-D, BRITS and Grid-TF retrained with the repaired code) and `checkpoints_mmcows_nested_selection.zip` (inner-fold runs of the nested selection, named `u<outer>_t<inner test>_<operator>`), with checksums in `SHA256SUMS_v1.1.txt`. The GRU-D, BRITS and Grid-TF checkpoints of `v1.0-submitted` were trained with the earlier `baselines.py`; evaluate them with the `@legacy` option of `eval_all.py`. Checkpoints trained on UFRO-Collar and Arm20 are not redistributed because those datasets carry no licence; they are available from the corresponding author on request. Corrupted MmCows test sets and models trained on MmCows are MmCows derivatives and fall under its CC BY-NC-SA 4.0 licence.
+Trained model checkpoints for MmCows, PAMAP2, MHEALTH, DSADS and WISDM (2,055 runs) are attached to the `v1.0-submitted` release as `checkpoints_MmCows.zip`, `checkpoints_PAMAP2.zip`, `checkpoints_MHEALTH.zip`, `checkpoints_DSADS.zip` and `checkpoints_WISDM.zip`, each run as `<run>/model.pt` and `<run>/summary.json`; `MANIFEST.csv` lists variant, kit, label fraction, fold, seed and the SHA-256 of every `model.pt`, and `SHA256SUMS.txt` the checksum of each zip. Run names follow `<variant>[_K<kit>]_lf<label fraction>_f<fold>_s<seed>`; `pretrain/model.pt` is the self-supervised pre-training checkpoint. The `v1.1-submitted` release adds `checkpoints_mmcows_repaired_baselines.zip` (GRU-D, BRITS and Grid-TF retrained with the repaired code) and `checkpoints_mmcows_nested_selection.zip` (inner-fold runs of the nested selection, named `u<outer>_t<inner test>_<operator>`), with checksums in `SHA256SUMS_v1.1.txt`. The GRU-D, BRITS and Grid-TF checkpoints of `v1.0-submitted` were trained with the earlier `baselines.py`; evaluate them with the `@legacy` option of `eval_all.py`. Checkpoints trained on UFRO-Collar and Arm20 are not redistributed because those datasets carry no licence; they are available from the corresponding author on request. Corrupted MmCows test sets and models trained on MmCows are MmCows derivatives and fall under its CC BY-NC-SA 4.0 licence.
 
 ## Setup
 
-Python 3.10 or later, and a CUDA GPU for training (experiments ran on one NVIDIA RTX 2060, 6 GB, Windows).
+Python 3.10 or later, and a CUDA GPU for training and for the neural evaluators (`eval_all.py`, `eval_scen.py`, `detect_injected.py` use `cuda` and do not fall back to the CPU; experiments ran on one NVIDIA RTX 2060, 6 GB, Windows).
 
 ```
 pip install -r requirements.txt
@@ -42,42 +42,87 @@ pip install -r requirements.txt
 
 Scripts in `analysis/` read and write results under the folder given by the environment variable `RELIA_ROOT` (expected layout: `IF_fusion/` with `src/`, `data/`, `runs*/`, `results*/`, plus `kits/`, `prior/`, `redundancy/` and `pid/`). Paths use Windows separators.
 
-## Typical run (MmCows)
+## Reproducing the MmCows results
+
+All commands run from `src/` in a clean workspace. Keep the two checkpoint archives in separate folders: the original and the repaired baselines use the same run names (for example `grud_lf1.0_f0_s0`).
+
+| Folder | Release asset | Contents |
+|---|---|---|
+| `runs/` | `checkpoints_MmCows.zip` (`v1.0-submitted`) | every MmCows run of the paper except the repaired baselines; also `pretrain/` and `gbm/` |
+| `runs_repaired/` | `checkpoints_mmcows_repaired_baselines.zip` (`v1.1-submitted`) | GRU-D, BRITS, BRITS-aux and Grid-TF retrained with the repaired `baselines.py` |
+| `runs_nested/` | `checkpoints_mmcows_nested_selection.zip` (`v1.1-submitted`) | inner-fold runs of the nested selection |
+
+Check each zip against `SHA256SUMS.txt` / `SHA256SUMS_v1.1.txt` before unpacking.
+
+**1. Data and test sets**
 
 ```
-cd src
 python preprocess.py           # MmCows sensor files -> data/cache
 python preprocess_ref.py       # reference barometer (fixed tags T13/T14) -> data/cache/ref_<day>/ref_pressure.npy
 python check_baro.py           # fails if any cow-day has no reference or an empty pressure differential
-python build_windows.py        # windows at native rates
-python train.py --variant relia --fold 0 --seed 0
+python build_windows.py        # windows at native rates -> data/windows/labelled_s10.npz
 python gen_scenarios.py        # corruption scenarios M1-M5 -> data/scen
-python gen_m6.py               # silent faults M6 -> data/scen_m6; fault manifest and mask check -> results/
-python eval_all.py evalA "relia=relia_lf1.0@../runs" "equal=equal_lf1.0@../runs"   # clean, M1-M6, Gain@90
-python run_gbm.py              # GBM baseline
-python eval_gbm.py             # GBM on the same test sets
-python synergy.py "imu,uwb"    # synergy index of a sensor kit (one or more kits, streams comma-separated)
+python gen_m6.py               # silent faults M6 -> data/scen_m6, results/m6_fault_manifest.csv, results/m6_mask_check.csv
 ```
 
 **Do not skip `preprocess_ref.py`.** The pressure stream is the cow's pressure minus the reference barometer. Without `data/cache/ref_<day>/ref_pressure.npy` the pressure differential is set to missing for every window, without an error, so every model is trained and tested without pressure. `check_baro.py` stops with an error if this happens.
 
-Smoke test with one fold (after unpacking `checkpoints_mmcows.zip` from the release into `runs/`). It scores RELIA-Fuse-H on the clean data of cow C01 and writes `results/smoke_metrics.csv` with one row per seed. The expected `macro_f1` values are 0.8018 (seed 0) and 0.8180 (seed 1). A much lower value usually means the pressure stream is missing (see above).
+Smoke test with one fold (after unpacking `checkpoints_MmCows.zip` into `runs/`). It scores RELIA-Fuse-H on the clean data of cow C01 and writes `results/smoke_metrics.csv` with one row per seed. The expected `macro_f1` values are 0.8018 (seed 0) and 0.8180 (seed 1). A much lower value usually means the pressure stream is missing (see above).
 
 ```
 python eval_all.py smoke "relia3=relia3_lf1.0@../runs" --folds 0-0 --scen clean
 ```
 
-Revised analyses:
+**2. Table 1 and the three Holm families.** Method names on the left of `=` are the labels used in the metrics files and in the released per-cow tables.
 
 ```
-python detect_injected.py relia2_lf1.0 equal_lf1.0   # fault detection against the injected-fault ground truth
-python gain90_tests.py relia3 ../results/evalA_metrics.csv ../results/evalGBM_metrics.csv
-python nested_prep.py all      # outer-cow-free normalisation, inner folds, nested synergy index (CPU)
-python nested_train.py equal,concat,tmc 20   # inner-fold training runs -> runs_nested/ (GPU)
+# evalA: 8 methods, 130 checkpoints -> results/evalA_metrics.csv (11,830 rows: clean + 6 scenarios x 5 severities x 3 seeds per checkpoint)
+python eval_all.py evalA "relia3=relia3_lf1.0@../runs" "relia2=relia2_lf1.0@../runs" "equal=equal_lf1.0@../runs" "concat=concat_lf1.0@../runs" "tokfuse=tokfuse_lf1.0@../runs" "moe=moe_lf1.0@../runs" "late=late_lf1.0@../runs" "tmc=tmc_lf1.0@../runs"
+# evalC: repaired baselines, 4 methods, 60 checkpoints -> results/evalC_metrics.csv (5,460 rows)
+python eval_all.py evalC "grid_tf_repaired=grid_tf_lf1.0@../runs_repaired" "grud_repaired=grud_lf1.0@../runs_repaired" "brits_repaired=brits_lf1.0@../runs_repaired" "brits_a003_repaired=brits_a003_lf1.0@../runs_repaired"
+# GBM -> results/evalGBM_metrics.csv (910 rows)
+python run_gbm.py
+python eval_gbm.py
+# five supplementary comparators of the robustness and M6 families (Table S2): M6 from eval_all, M1-M5 from eval_scen
+python eval_all.py evalB "relia=relia_lf1.0@../runs" "relia_pt=relia_pt_lf1.0@../runs" "norelsup=norelsup_lf1.0@../runs" "softmax=softmax_lf1.0@../runs" "noaug=noaug_lf1.0@../runs" --scen clean,M6
+python eval_scen.py relia_lf1.0 relia_pt_lf1.0 norelsup_lf1.0 softmax_lf1.0 noaug_lf1.0   # M1-M5 rows of results/scen_<prefix>.csv
+# Gain@90 endpoint (M1-M5, full class set): RELIA-Fuse-H against the 12 other methods of evalA, evalC and GBM, Holm over 12
+python gain90_tests.py relia3 ../results/evalA_metrics.csv ../results/evalC_metrics.csv ../results/evalGBM_metrics.csv
+```
+
+The robustness (M1-M5) and M6 families compare RELIA-Fuse-H with 17 methods each: the 12 of the Gain@90 family plus the five supplementary comparators. The Gain@90 family has 12 comparisons (evalA, evalC and GBM only). The per-cow values and the roster of all three families are in `holm_families_per_cow.csv` and `holm_families_roster.csv` of the `v1.2-submitted` release.
+
+`eval_all.py` refuses to write into an existing output tag. Use a new tag whenever the method list, the data or the scenario list changes. `--resume` continues an interrupted run only if the stored run record (`results/<tag>_metrics.run.json`: methods, scenarios, severities, seeds, data and source hashes) matches, and it skips a fold only if its rows are exactly the expected (method, fold, model seed, scenario, severity, scenario seed) keys. `gen_m6.py` and `nested_prep.py` reuse cached outputs only if the fingerprint stored next to them (SHA-256 of the code and of the inputs) matches; otherwise they stop, and `FORCE_REBUILD=1` rebuilds.
+
+**3. Fault detection (Table 2)**
+
+```
+python detect_injected.py relia2_lf1.0 equal_lf1.0   # -> results/inj_det_*, inj_mag_*, inj_dropfix_*, inj_falsealarm_*.csv
+```
+
+`detect_injected.py` writes `inj_`-prefixed files. The release asset `release_extras.zip` of `v1.2-submitted` contains the same tables for RELIA-Fuse-A as `det_relia2_lf1.0.csv` and `falsealarm_relia2_lf1.0.csv`, and `rebuild_table2.py`, which rebuilds Table 2 from them.
+
+**4. Nested operator selection**
+
+```
+python nested_prep.py norm                    # outer-cow-free normalisation and inner folds -> data/nested, results/nested_folds.csv
+python nested_syn_perfold.py syn              # nested synergy index per outer cow (per-fold inputs, 7 fixed classes) -> results/nested_syn_perfold.csv
+python nested_syn_perfold.py perturb 0,5,9 --out nested_syn_invariance   # perturbation-invariance check
+python nested_train.py equal,concat,tmc 20    # inner-fold training runs -> runs_nested/ (GPU; or unpack checkpoints_mmcows_nested_selection.zip)
+```
+
+`nested_syn_perfold.py` is the generator of the per-fold synergy values reported in the paper. `nested_prep.py syn` is the earlier global-input version (`results/nested_syn.csv`), kept for comparison.
+
+**5. Other checks**
+
+```
+python synergy.py "imu,uwb"    # synergy index of a sensor kit (one or more kits, streams comma-separated)
 python label_audit.py          # label purity per window; strict set -> data/strict_keep.npy (train.py --keep)
 python m4_check.py             # M4 thinning uses no random numbers: the three seeds give identical files
 python check_fixes.py          # unit checks of the repairs listed below
 ```
+
+Training a model from scratch: `python train.py --variant relia --fold 0 --seed 0` (run names follow `<variant>[_K<kit>]_lf<label fraction>_f<fold>_s<seed>`).
 
 ## Changes since v1.0-submitted
 
@@ -89,6 +134,12 @@ python check_fixes.py          # unit checks of the repairs listed below
 - **Gain@90 class set.** `risk_coverage` keeps the class set of the full held-out labels at every coverage level, so a class whose windows are all rejected counts as F1 = 0; `coverage_by_class` reports coverage per class. The earlier rule remains available as `fixed_labels=False`.
 - **Nested selection.** `nested_prep.py` and `nested_train.py` choose the fusion operator without the outer test cow (normalisation statistics, synergy index and inner training all exclude it); `train.py` gains `--windows`, `--keep`, `--train_cows`, `--val_cow`, `--test_cow` and `--out`.
 - **Exporter file name.** `analysis/kits/s9_export.py` wrote its compact table over `kits53_export.csv`; the compact table now goes to `kits53_compact.csv`, and `kits53_export.csv` keeps the full table read by `analysis/pid` and `analysis/redundancy`.
+
+## Changes for the third review round
+
+- **No silent reuse of outputs.** `eval_all.py` refuses an existing output tag unless `--resume` is given, and on resume checks the run record and the exact key set of each fold before skipping it. `gen_m6.py` and `nested_prep.py` store a fingerprint (SHA-256 of code and inputs) next to their outputs and stop on a mismatch (`fingerprint.py`).
+- **Per-fold nested synergy generator.** `nested_syn_perfold.py` computes the nested synergy index from per-fold normalised inputs with a fixed seven-class vocabulary, using only the nine non-outer cows, and includes the perturbation-invariance check.
+- **Complete command chain.** The README names each checkpoint archive and folder, gives the full method lists of `evalA`, `evalB`, `evalC` and GBM, and the Gain@90 command.
 
 ## Citation
 

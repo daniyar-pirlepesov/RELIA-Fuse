@@ -7,6 +7,9 @@ Writes  data/scen_m6/M6_{sev}_s{seed}_C{cow}.npz   (same layout as the other sce
         results/m6_mask_check.csv                  per file and stream: windows whose mask/age differs from clean
 Optional: set M6_COMPARE_DIR to a folder of M6 files made by an earlier generator (e.g. the v1.0-submitted code)
 to audit those files with the same check (read only).
+Existing M6 files are reused only if data/scen_m6/FINGERPRINT.json matches the SHA-256 of this script, data.py and
+gen_scenarios.py, of the clean windows, the normalisation statistics and the burst pool, and the severity/seed
+lists. On a mismatch, or if files exist without a fingerprint, the script stops (FORCE_REBUILD=1 regenerates).
 usage:  python gen_m6.py [workers]
 """
 import os, sys, time
@@ -15,6 +18,7 @@ import numpy as np, pandas as pd
 from data import (ROOT, CACHE, COWS, LABEL_DAY, MODS, WINDOWS, SCEN_M6, load_day, load_norm, DayView, stack,
                   Missingness, observed_burst_lengths)
 from gen_scenarios import SEVS, SEEDS, feed_zone
+from fingerprint import fingerprint, check, write
 
 RES = os.path.join(ROOT, "results")
 COMPARE = os.environ.get("M6_COMPARE_DIR", "")
@@ -43,7 +47,7 @@ def compare(ci, X, tag, sev, seed):
 
 
 def job(args):
-    sev, seed, ci = args
+    sev, seed, ci, reuse = args
     t = time.time()
     f = os.path.join(SCEN_M6, f"M6_{sev}_s{seed}_C{ci}.npz")
     a = load_day(COWS[ci], LABEL_DAY, mmap=False)
@@ -51,7 +55,7 @@ def job(args):
     a = M.apply(a)
     man = [dict(cow=COWS[ci], cow_idx=ci, day=LABEL_DAY, scenario="M6", severity=sev, seed=seed, **r) for r in M.manifest]
     ends = _W["end"][_W["cow"] == ci]
-    if not os.path.exists(f):
+    if not (reuse and os.path.exists(f)):   # reuse only files certified by a matching fingerprint
         dv = DayView(a, _st)
         w = stack([dv.window(int(e)) for e in ends])
         np.savez(f, **{k: (v.astype(np.float16) if v.dtype == np.float32 else v) for k, v in w.items()})
@@ -68,7 +72,16 @@ if __name__ == "__main__":
     bp = os.path.join(CACHE, "burst_pool.npy")
     if not os.path.exists(bp):
         np.save(bp, observed_burst_lengths())
-    jobs = [(sev, seed, ci) for seed in SEEDS for sev in SEVS for ci in range(len(COWS))]
+    import glob
+    day_inputs = [p for c in COWS for p in sorted(glob.glob(os.path.join(CACHE, f"{c}_{LABEL_DAY}", "*.npy")))]
+    day_inputs += sorted(glob.glob(os.path.join(CACHE, f"ref_{LABEL_DAY}", "*.npy")))
+    fp = fingerprint(["gen_m6.py", "data.py", "gen_scenarios.py", "fingerprint.py"],
+                     [WINDOWS, os.path.join(CACHE, "norm.npz"), bp] + day_inputs, sevs=SEVS, seeds=SEEDS, cows=COWS, day=LABEL_DAY)
+    have = bool(glob.glob(os.path.join(SCEN_M6, "M6_*.npz")))
+    fpath = os.path.join(SCEN_M6, "FINGERPRINT.json")
+    reuse = check(fpath, fp, outputs_exist=have)
+    print("reusing fingerprinted M6 files" if reuse else "generating all M6 files", flush=True)
+    jobs = [(sev, seed, ci, reuse) for seed in SEEDS for sev in SEVS for ci in range(len(COWS))]
     nw = int(sys.argv[1]) if len(sys.argv) > 1 else 3
     MAN, CHK = [], []
     with ProcessPoolExecutor(nw, initializer=init) as ex:
@@ -89,3 +102,6 @@ if __name__ == "__main__":
     a_ = chk[(chk.version == "current") & chk.key.str.endswith("_age")]
     assert a_.windows_differ.sum() == 0, "M6 changed a token age"
     print("ASSERT OK: every clean/M6 pair has identical masks and ages")
+    if not reuse:
+        write(fpath, fp)   # certify the complete, checked set
+        print("wrote", fpath)

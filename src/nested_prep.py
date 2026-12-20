@@ -8,11 +8,19 @@ For every outer test cow u:
     animal groups (out-of-group predictions) -> results/nested_syn.csv
   * the inner folds are written to results/nested_folds.csv (3 inner test cows per outer cow, validation = the
     next non-outer cow, training = the other 7).
+Each data/nested/win_u{u}/ is reused only if data/nested/win_u{u}.fingerprint.json matches the SHA-256 of this
+script, data.py, the clean windows, the global statistics and the raw cache files of the 9 cows used; otherwise the
+script stops (FORCE_REBUILD=1 rebuilds). The fingerprint is written after the folder and its raw-rebuild check are
+complete, so an interrupted run is never reused.
+NOTE: `syn` below computes the synergy index from the GLOBAL-normalised windows with the class set of all 10 cows
+(the analysis behind results/nested_syn.csv). The per-fold version used in the paper (per-fold inputs, fixed 7
+classes, features from the 9 non-outer cows only) is nested_syn_perfold.py.
 usage: python nested_prep.py [norm|syn|all]
 """
-import os, sys, time
+import os, sys, time, glob
 import numpy as np, pandas as pd
-from data import ROOT, COWS, LABEL_DAY, WINDOWS, compute_norm, load_norm, load_day, DayView, MODS
+from data import ROOT, COWS, LABEL_DAY, WINDOWS, CACHE, FULL_DAYS, compute_norm, load_norm, load_day, DayView, MODS
+from fingerprint import fingerprint, check, write
 
 ND = os.path.join(ROOT, "data", "nested"); os.makedirs(ND, exist_ok=True)
 RES = os.path.join(ROOT, "results"); os.makedirs(RES, exist_ok=True)
@@ -45,11 +53,17 @@ def do_norm():
     W0 = {k: Z[k] for k in ("cow", "end")}
     chk = []
     for u in range(10):
-        f = os.path.join(ND, f"win_u{u}.done")
-        if os.path.exists(f):
+        others = [COWS[c] for c in range(10) if c != u]
+        raw = [p for c in others for d in FULL_DAYS for p in sorted(glob.glob(os.path.join(CACHE, f"{c}_{d}", "*.npy")))]
+        raw += [p for d in FULL_DAYS for p in sorted(glob.glob(os.path.join(CACHE, f"ref_{d}", "*.npy")))]
+        fp = fingerprint(["nested_prep.py", "data.py", "fingerprint.py"], [WINDOWS, os.path.join(CACHE, "norm.npz")] + raw,
+                         outer=u, cows_used=others, days=FULL_DAYS)
+        f = os.path.join(ND, f"win_u{u}.fingerprint.json")
+        have = os.path.exists(os.path.join(ND, f"norm_u{u}.npz")) or os.path.exists(os.path.join(ND, f"win_u{u}"))
+        if check(f, fp, outputs_exist=have):
+            print("outer", u, "fingerprint matches, reused", flush=True)
             continue
         t = time.time()
-        others = [COWS[c] for c in range(10) if c != u]
         new = compute_norm(cows=others)
         np.savez(os.path.join(ND, f"norm_u{u}.npz"), **{f"{k}_m": v[0] for k, v in new.items()}, **{f"{k}_s": v[1] for k, v in new.items()},
                  cows_used=np.array(others))
@@ -74,7 +88,7 @@ def do_norm():
                 err = max(err, float(np.abs(np.asarray(w[k]) - W[k][i]).max()))
         chk.append(dict(outer=u, cows_used="|".join(others), check_cow=COWS[c], max_abs_err=err, seconds=round(time.time() - t)))
         print(chk[-1], flush=True)
-        open(f, "w").write("done")
+        write(f, fp)
     if chk:
         pd.DataFrame(chk).to_csv(os.path.join(RES, "nested_norm_check.csv"), mode="a", index=False,
                                  header=not os.path.exists(os.path.join(RES, "nested_norm_check.csv")))
