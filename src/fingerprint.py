@@ -25,9 +25,27 @@ def sha256_file(path, chunk=1 << 22):
     return _memo[key]
 
 
+def _input_keys(inputs):
+    """Keys for input files: each path relative to the deepest folder that contains all inputs, with forward slashes,
+    so that C01_0725/hf.npy and C10_0725/hf.npy stay separate and a cache stays valid when the data folder is moved.
+    Inputs on different Windows drives have no common folder; their absolute paths are used instead."""
+    absp = [os.path.abspath(p) for p in inputs]
+    try:
+        root = os.path.commonpath([os.path.dirname(p) for p in absp]) if absp else ""
+        keys = [os.path.relpath(p, root).replace(os.sep, "/") for p in absp]
+    except ValueError:
+        keys = [p.replace(os.sep, "/") for p in absp]
+    assert len(set(keys)) == len(keys), "the same input file is listed twice"
+    return keys
+
+
 def fingerprint(sources, inputs, **params):
+    """Input keys are relative paths (see _input_keys); fingerprints written by the first release keyed inputs by file
+    name only, so two inputs with the same name collapsed into one entry. Such old fingerprints no longer match and
+    make check() stop: rebuild them in a new output folder (or with FORCE_REBUILD=1)."""
+    inputs = list(inputs)
     return dict(sources={os.path.basename(s): sha256_file(os.path.join(_SRC, s)) for s in sources},
-                inputs={os.path.basename(p): sha256_file(p) for p in inputs},
+                inputs={k: sha256_file(p) for k, p in zip(_input_keys(inputs), inputs)},
                 params={k: (list(v) if isinstance(v, (list, tuple)) else v) for k, v in params.items()})
 
 

@@ -48,7 +48,7 @@ All commands run from `src/` in a clean workspace. Keep the two checkpoint archi
 
 | Folder | Release asset | Contents |
 |---|---|---|
-| `runs/` | `checkpoints_MmCows.zip` (`v1.0-submitted`) | every MmCows run of the paper except the repaired baselines; also `pretrain/` and `gbm/` |
+| `runs/` | `checkpoints_MmCows.zip` (`v1.0-submitted`) | every neural MmCows run of the paper except the repaired baselines; also `pretrain/`. Gradient-boosting models are not included: `run_gbm.py` refits them |
 | `runs_repaired/` | `checkpoints_mmcows_repaired_baselines.zip` (`v1.1-submitted`) | GRU-D, BRITS, BRITS-aux and Grid-TF retrained with the repaired `baselines.py` |
 | `runs_nested/` | `checkpoints_mmcows_nested_selection.zip` (`v1.1-submitted`) | inner-fold runs of the nested selection |
 
@@ -73,7 +73,14 @@ Smoke test with one fold (after unpacking `checkpoints_MmCows.zip` into `runs/`)
 python eval_all.py smoke "relia3=relia3_lf1.0@../runs" --folds 0-0 --scen clean
 ```
 
-**2. Table 1 and the three Holm families.** Method names on the left of `=` are the labels used in the metrics files and in the released per-cow tables.
+**2. Table 1 and the three Holm families.** Method names on the left of `=` are the labels written to the metrics files. The `v1.2-submitted` per-cow tables, which are kept unchanged, use older labels for the four repaired baselines; join on the checkpoint prefix:
+
+| This command | `v1.2-submitted` label | Checkpoint prefix |
+|---|---|---|
+| `grid_tf_repaired` | `grid_tf_v25` | `grid_tf_lf1.0` |
+| `grud_repaired` | `grud_v25` | `grud_lf1.0` |
+| `brits_repaired` | `brits_v25` | `brits_lf1.0` |
+| `brits_a003_repaired` | `brits_a003_v25` | `brits_a003_lf1.0` |
 
 ```
 # evalA: 8 methods, 130 checkpoints -> results/evalA_metrics.csv (11,830 rows: clean + 6 scenarios x 5 severities x 3 seeds per checkpoint)
@@ -92,7 +99,7 @@ python gain90_tests.py relia3 ../results/evalA_metrics.csv ../results/evalC_metr
 
 The robustness (M1-M5) and M6 families compare RELIA-Fuse-H with 17 methods each: the 12 of the Gain@90 family plus the five supplementary comparators. The Gain@90 family has 12 comparisons (evalA, evalC and GBM only). The per-cow values and the roster of all three families are in `holm_families_per_cow.csv` and `holm_families_roster.csv` of the `v1.2-submitted` release.
 
-`eval_all.py` refuses to write into an existing output tag. Use a new tag whenever the method list, the data or the scenario list changes. `--resume` continues an interrupted run only if the stored run record (`results/<tag>_metrics.run.json`: methods, scenarios, severities, seeds, data and source hashes) matches, and it skips a fold only if its rows are exactly the expected (method, fold, model seed, scenario, severity, scenario seed) keys. `gen_m6.py` and `nested_prep.py` reuse cached outputs only if the fingerprint stored next to them (SHA-256 of the code and of the inputs) matches; otherwise they stop, and `FORCE_REBUILD=1` rebuilds.
+`eval_all.py` refuses to write into an existing output tag. Use a new tag whenever the method list, the data or the scenario list changes. Before evaluating, it stops if any requested method has no checkpoint in a requested fold or different model seeds in different folds. `--resume` continues an interrupted run only if the stored run record (`results/<tag>_metrics.run.json`: methods, folds, scenarios, severities, seeds, data and source hashes, the SHA-256 of every `model.pt`, and the size and time stamp of every scenario file read from a folder without a fingerprint) matches, and it skips a fold only if its rows are exactly the expected (method, fold, model seed, scenario, severity, scenario seed) keys. `gen_m6.py` and `nested_prep.py` reuse cached outputs only if the fingerprint stored next to them (SHA-256 of the code and of the inputs) matches; otherwise they stop, and `FORCE_REBUILD=1` rebuilds. Input files are keyed by their path relative to the common data folder (from `v1.4` on; the `v1.3` fingerprint keyed them by file name only, so two cow-days with the same file name shared one entry). Fingerprints written by `v1.3` therefore no longer match: rebuild those outputs in a new folder.
 
 **3. Fault detection (Table 2)**
 
@@ -100,7 +107,15 @@ The robustness (M1-M5) and M6 families compare RELIA-Fuse-H with 17 methods each
 python detect_injected.py relia2_lf1.0 equal_lf1.0   # -> results/inj_det_*, inj_mag_*, inj_dropfix_*, inj_falsealarm_*.csv
 ```
 
-`detect_injected.py` writes `inj_`-prefixed files. The release asset `release_extras.zip` of `v1.2-submitted` contains the same tables for RELIA-Fuse-A as `det_relia2_lf1.0.csv` and `falsealarm_relia2_lf1.0.csv`, and `rebuild_table2.py`, which rebuilds Table 2 from them.
+`detect_injected.py` writes `inj_`-prefixed files. For the published Table 2, use `release_extras_v13.zip` of `v1.3-submitted` (its member names use Windows separators; extract with a tool that converts them, e.g. 7-Zip, or Python's `zipfile` with `name.replace('\\', '/')`). From the extracted folder:
+
+```
+python episodes.py            # checks the episode counts against episodes_per_cow.csv
+python rebuild_table2.py      # recording comparisons, restore- and healthy-target controls, detection, flags, episodes
+python localise_summary.py    # within-window identification (last row of Table 2)
+```
+
+For the identification row, read `rank_faulty` in `localisation_by_stream.csv` for method `RELIA-Fuse-A`, score `conflict`, reference `manifest` and stratum `all`. These scripts start from the deposited per-group records; `restore_control.py` and `localise.py` in the same zip produce them from the checkpoints and the M6 test sets (GPU). The `v1.2-submitted` extras hold only the first rows of Table 2.
 
 **4. Nested operator selection**
 
