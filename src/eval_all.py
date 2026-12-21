@@ -109,6 +109,9 @@ def check_roster(specs, folds):
     problems = []
     for sp in specs:
         seeds = {f: sorted(int(s) for s, _ in checkpoints(sp, f)) for f in folds}
+        for f, values in seeds.items():
+            if len(values) != len(set(values)):
+                problems.append(f"{sp['name']}: duplicate seed on fold {f}: {values}")
         empty = [f for f in folds if not seeds[f]]
         if empty:
             problems.append(f"{sp['name']}: no checkpoint {sp['prefix']}_f<fold>_s* in {sp['rundir']} for folds {empty}")
@@ -147,7 +150,7 @@ def run_record(specs, scen, folds):
     for sp in specs:
         for f in folds:
             for _, r in checkpoints(sp, f):
-                models[os.path.basename(r)] = sha256_file(os.path.join(r, "model.pt"))
+                models[sp["name"] + "/" + os.path.basename(r)] = sha256_file(os.path.join(r, "model.pt"))
     return dict(specs=[dict(s) for s in specs], scen=list(scen), sevs=[float(s) for s in SEVS], seeds=[int(s) for s in SEEDS],
                 folds=list(folds), sources=src, data=data, models=models)
 
