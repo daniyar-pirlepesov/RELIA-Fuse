@@ -20,6 +20,11 @@ source hashes; a fold is skipped only if its rows are exactly the expected key s
 (method, fold, model seed, scenario, severity, scenario seed), with no missing, extra or duplicated key, and every
 prediction file of the fold exists. A fold that fails the check is recomputed (its old rows are dropped).
 Use a new out_tag whenever the method list, data version or scenario list changes.
+
+Before anything is evaluated, the requested roster is checked: every method spec must have at least one checkpoint
+in every requested fold and the same model seeds in every fold (otherwise the script stops). The run record also holds
+the SHA-256 of every model.pt, and, for a scenario folder without FINGERPRINT.json, the name, size and modification
+time of every scenario file the run reads, so --resume is refused after a model or a scenario file changes.
 """
 import os, sys, glob, json, time, hashlib, importlib.util
 import numpy as np, pandas as pd, torch
@@ -99,7 +104,31 @@ def fold_complete(done, specs, f, scen, pdir):
     return True, ""
 
 
-def run_record(specs, scen):
+def check_roster(specs, folds):
+    """Stop unless every spec has checkpoints in every requested fold, with the same model seeds in each fold."""
+    problems = []
+    for sp in specs:
+        seeds = {f: sorted(int(s) for s, _ in checkpoints(sp, f)) for f in folds}
+        empty = [f for f in folds if not seeds[f]]
+        if empty:
+            problems.append(f"{sp['name']}: no checkpoint {sp['prefix']}_f<fold>_s* in {sp['rundir']} for folds {empty}")
+        elif len({tuple(v) for v in seeds.values()}) > 1:
+            problems.append(f"{sp['name']}: model seeds differ between folds {seeds}")
+    if problems:
+        sys.exit("requested roster incomplete:\n  " + "\n  ".join(problems))
+
+
+def scenario_files(scen, folds):
+    out = []
+    for sc in scen:
+        if sc == "clean":
+            continue
+        d = SCEN_M6 if sc == "M6" else SCEN
+        out += [os.path.join(d, f"{sc}_{sev}_s{sd}_C{f}.npz") for f in folds for sev in SEVS for sd in SEEDS]
+    return out
+
+
+def run_record(specs, scen, folds):
     here = os.path.dirname(os.path.abspath(__file__))
     src = {}
     for fn in ("eval_all.py", "data.py", "metrics.py", "model.py", "baselines.py", "gen_scenarios.py"):
@@ -110,8 +139,17 @@ def run_record(specs, scen):
     for nm, d in (("scen_m6", SCEN_M6), ("scen", SCEN)):
         fpj = os.path.join(d, "FINGERPRINT.json")
         data[nm] = sha256_file(fpj) if os.path.exists(fpj) else "no fingerprint"
+    for p in scenario_files(scen, folds):
+        if data["scen_m6" if os.path.dirname(p) == SCEN_M6 else "scen"] == "no fingerprint":
+            st = os.stat(p)
+            data[os.path.basename(p)] = [st.st_size, st.st_mtime_ns]
+    models = {}
+    for sp in specs:
+        for f in folds:
+            for _, r in checkpoints(sp, f):
+                models[os.path.basename(r)] = sha256_file(os.path.join(r, "model.pt"))
     return dict(specs=[dict(s) for s in specs], scen=list(scen), sevs=[float(s) for s in SEVS], seeds=[int(s) for s in SEEDS],
-                sources=src, data=data)
+                folds=list(folds), sources=src, data=data, models=models)
 
 
 def test_sets(W, fold, scen):
@@ -142,7 +180,8 @@ def main():
     tag = sys.argv[1]
     pdir = os.path.join(RES, "preds", tag)
     out_csv = os.path.join(RES, f"{tag}_metrics.csv"); rec_json = os.path.join(RES, f"{tag}_metrics.run.json")
-    rec = run_record(specs, scen)
+    check_roster(specs, folds)
+    rec = run_record(specs, scen, folds)
     done = None
     if os.path.exists(out_csv):
         if not resume:
