@@ -10,7 +10,7 @@ usage: python syn_ci.py
 """
 import os, glob, json
 import numpy as np, pandas as pd
-from data import ROOT
+from paths import ROOT
 from metrics import macro_f1
 
 OD = os.path.join(ROOT, "results_red")

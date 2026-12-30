@@ -10,7 +10,7 @@ The tag `v1.0-submitted` is the exact code state of the originally submitted man
 
 | Folder | What it holds |
 |---|---|
-| `src/` | Data preparation, the RELIA-Fuse model and baselines (`model.py`, `baselines.py`), training (`train.py`), corruption scenarios M1 to M5 (`gen_scenarios.py`) and M6 silent faults with fault manifest (`gen_m6.py`), evaluation (`eval_all.py`, `eval_gbm.py`, `eval_scen.py`, `gain90_tests.py`), injected-fault detection (`detect_injected.py`), nested operator selection (`nested_prep.py`, `nested_train.py`, `nested_syn_perfold.py`), label and scenario audits (`label_audit.py`, `m4_check.py`), unit checks of the repairs (`check_fixes.py`), cache fingerprints (`fingerprint.py`), synergy index (`synergy.py`, `syn_ci.py`). `mmcows_table.py` is historical: it computes Gain@90 on clean data from the v1.0 `scen_*.csv` files and is not the paper's Gain@90 endpoint (use `gain90_tests.py`) |
+| `src/` | Data preparation, the RELIA-Fuse model and baselines (`model.py`, `baselines.py`), training (`train.py`), corruption scenarios M1 to M5 (`gen_scenarios.py`) and M6 silent faults with fault manifest (`gen_m6.py`), evaluation (`eval_all.py`, `eval_gbm.py`, `eval_scen.py`, `gain90_tests.py`), injected-fault detection (`detect_injected.py`), nested operator selection (`nested_prep.py`, `nested_train.py`, `nested_syn_perfold.py`), label and scenario audits (`label_audit.py`, `m4_check.py`), unit checks of the repairs (`check_fixes.py`), cache fingerprints (`fingerprint.py`), synergy index (`synergy.py`, `syn_ci.py`). `mmcows_table.py` is a historical summary without Gain@90 (use `gain90_tests.py`) |
 | `analysis/kits/` | Sensor-kit study: opinion export, synergy ablations, cattle statistics, cost, Arm20 round, cross-farm test, power analysis |
 | `analysis/prior/` | Prior-corrected Dempster and TMC rule versus product |
 | `analysis/redundancy/` | Disjoint-animal test, small-herd pilot, redundancy-aware evidential rules |
@@ -179,6 +179,13 @@ Each `scen_*.csv` row is one test set: method, held-out unit (`fold`), model see
 - **No silent reuse of outputs.** `eval_all.py` refuses an existing output tag unless `--resume` is given, and on resume checks the run record and the exact key set of each fold before skipping it. `gen_m6.py` and `nested_prep.py` store a fingerprint (SHA-256 of code and inputs) next to their outputs and stop on a mismatch (`fingerprint.py`).
 - **Per-fold nested synergy generator.** `nested_syn_perfold.py` computes the nested synergy index from per-fold normalised inputs with a fixed seven-class vocabulary, using only the nine non-outer cows, and includes the perturbation-invariance check.
 - **Complete command chain.** The README names each checkpoint archive and folder, gives the full method lists of `evalA`, `evalB`, `evalC` and GBM, and the Gain@90 command.
+
+## Changes in v1.7-submitted
+
+- **PAMAP2 test sets are never reused silently.** `p2_prep.py scen` skipped existing files, so M6 files made before `v1.6` survived a rerun. It now stores a fingerprint (SHA-256 of code, raw recordings and normalisation statistics) and stops if existing files have none or do not match; `FORCE_REBUILD=1` regenerates them.
+- **No MmCows files needed for the other datasets.** The project root moved to `paths.py`, so the scripts for PAMAP2, MHEALTH, DSADS, WISDM, UFRO-Collar and Arm20 no longer open the MmCows cache on import.
+- **Gain@90 removed from `mmcows_table.py`.** It used clean data and the earlier class rule.
+- **Ties in Gain@90.** Windows with equal confidence at the 90% cutoff are kept in the order returned by `numpy.argsort`, which can depend on the software and hardware, so the third decimal can change (MHEALTH Grid-TF: 0.0163 published, 0.0164 to 0.0170 with other orders).
 
 ## Citation
 

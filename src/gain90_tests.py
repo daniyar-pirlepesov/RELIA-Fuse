@@ -9,7 +9,7 @@ writes results/T1_gain90_tests.csv and results/grud_learned_decay.csv
 import os, sys, glob, json
 import numpy as np, pandas as pd
 from scipy.stats import wilcoxon
-from data import ROOT
+from paths import ROOT
 
 R = os.path.join(ROOT, "results")
 ref = sys.argv[1]

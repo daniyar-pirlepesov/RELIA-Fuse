@@ -7,7 +7,7 @@ The labelled day (25 July) is never used. Saves runs/pretrain/model.pt
 """
 import os, copy, time, argparse
 import numpy as np, torch, torch.nn as nn, torch.nn.functional as F
-from data import ROOT
+from paths import ROOT
 from model import ReliaFuse, MODS
 from augment import augment
 

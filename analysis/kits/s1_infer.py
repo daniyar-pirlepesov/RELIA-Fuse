@@ -14,7 +14,7 @@ SRC = RELIA_ROOT + r"\IF_fusion\src"
 sys.path.insert(0, SRC)
 import numpy as np, torch
 torch.set_num_threads(int(os.environ.get("NTH", "8")))
-from data import ROOT
+from paths import ROOT
 from model import ReliaFuse, MODS, KEEP, RUNS_DIR, SUB, K
 
 VAL = os.environ.get("VAL") == "1"  # 1: opinions on the validation cow (next group), used only to estimate the heads' own marginal

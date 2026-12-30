@@ -2,7 +2,7 @@
 Writes results/cost.csv (or results_p2/cost.csv with DS=pamap2)."""
 import os, time
 import numpy as np, pandas as pd, torch
-from data import ROOT
+from paths import ROOT
 from model import DS
 from baselines import make
 

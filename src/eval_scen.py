@@ -6,7 +6,7 @@ and results/rel_<prefix>.npz with mean reliability per modality per scenario (RE
 """
 import os, sys, glob, json
 import numpy as np, pandas as pd, torch
-from data import ROOT
+from paths import ROOT
 from metrics import all_metrics
 from feats import window_features
 from p2_feats import p2_features

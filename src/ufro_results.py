@@ -2,7 +2,7 @@
 import os, glob, json
 import numpy as np, pandas as pd
 from scipy.stats import spearmanr, wilcoxon
-from data import ROOT
+from paths import ROOT
 
 OD = os.path.join(ROOT, "results_red")
 

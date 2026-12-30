@@ -8,7 +8,7 @@ ds = sys.argv[1]; os.environ["DS"] = ds
 sys.path.insert(0, RELIA_ROOT + r"\IF_fusion\src")
 import numpy as np, torch
 torch.set_num_threads(4)
-from data import ROOT
+from paths import ROOT
 from model import ReliaFuse, MODS, KEEP, RUNS_DIR, SUB
 VAL = os.environ.get("VAL") == "1"
 OUT = RELIA_ROOT + r"\redundancy\opinions_val" if VAL else RELIA_ROOT + r"\redundancy\opinions"

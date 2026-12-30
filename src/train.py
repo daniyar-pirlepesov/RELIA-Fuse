@@ -12,7 +12,7 @@ variants:
 import os, json, time, argparse
 import numpy as np, torch, torch.nn.functional as F
 from sklearn.metrics import f1_score
-from data import ROOT
+from paths import ROOT
 from metrics import macro_f1
 from model import ReliaFuse, edl_loss, ce_from_alpha, MODS, K
 from model import DS, SUB, RUNS_DIR, KEEP

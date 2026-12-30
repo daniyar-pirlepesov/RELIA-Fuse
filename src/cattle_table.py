@@ -1,7 +1,7 @@
 """Rows of the cattle sensor-kit table (15 kits, two farms) -> results_red/cattle15_rows.tex"""
 import os
 import numpy as np, pandas as pd
-from data import ROOT
+from paths import ROOT
 
 OD = os.path.join(ROOT, "results_red")
 R = pd.read_csv(os.path.join(OD, "syn_ci.csv")); R = R[R.ds.isin(["mmcows", "ufro"])]

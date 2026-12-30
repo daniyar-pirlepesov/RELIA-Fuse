@@ -1,7 +1,7 @@
 """LaTeX rows for the supplementary sensor-kit tables: 39 kits (Dempster vs attention) and 15 new kits (4 rules)."""
 import os
 import pandas as pd
-from data import ROOT
+from paths import ROOT
 
 R = os.path.join(ROOT, "results_red")
 D = pd.read_csv(os.path.join(R, "rule_test_all.csv"))

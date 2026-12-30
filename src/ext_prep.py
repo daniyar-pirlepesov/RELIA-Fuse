@@ -13,7 +13,7 @@ usage: DS=dsads|wisdm python ext_prep.py        -> data/<sub>/windows.npz, norm.
 """
 import os, sys, zlib, glob
 import numpy as np, pandas as pd
-from data import ROOT
+from paths import ROOT
 from model import DS, SUB, HF
 
 SEVS, SEEDS, SCEN = [0.1, 0.3, 0.5, 0.7, 0.9], [0, 1, 2], ["M2", "M4", "M5", "M6"]

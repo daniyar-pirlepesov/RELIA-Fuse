@@ -5,7 +5,7 @@ usage: python nested_train.py [ops=equal,concat,tmc] [epochs=20]
 """
 import os, sys, json, subprocess
 import pandas as pd
-from data import ROOT
+from paths import ROOT
 
 OPS = (sys.argv[1] if len(sys.argv) > 1 else "equal,concat,tmc").split(",")
 EP = sys.argv[2] if len(sys.argv) > 2 else "20"

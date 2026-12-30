@@ -1,6 +1,6 @@
 """Run a list of train.py jobs one after another (single GPU); skips finished runs."""
 import os, subprocess, sys, json
-from data import ROOT
+from paths import ROOT
 from model import RUNS_DIR, KEEP, MODS
 KT = "" if KEEP == MODS else "_K" + "-".join(KEEP)
 

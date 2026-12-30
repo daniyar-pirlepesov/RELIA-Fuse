@@ -15,7 +15,7 @@ results[_p2]/dropfix_<prefix>.csv: macro-F1 on clean / M6 (and M5 sanity) with a
 import os, sys, glob, json
 import numpy as np, pandas as pd, torch
 from sklearn.metrics import roc_auc_score
-from data import ROOT
+from paths import ROOT
 from metrics import macro_f1
 from model import MODS, K
 from baselines import make

@@ -8,7 +8,7 @@ sys.path.insert(0, RELIA_ROOT + r"\IF_fusion\src")
 import numpy as np, pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.utils.class_weight import compute_sample_weight
-from data import ROOT
+from paths import ROOT
 from gen_feats import gen_features
 from metrics import macro_f1
 

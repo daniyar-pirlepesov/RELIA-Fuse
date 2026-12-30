@@ -6,7 +6,7 @@ Writes results/real_miss.csv (method, fold, subset, n, macro_f1).
 """
 import os, glob, json
 import numpy as np, pandas as pd, joblib
-from data import ROOT
+from paths import ROOT
 from metrics import macro_f1
 from feats import window_features
 

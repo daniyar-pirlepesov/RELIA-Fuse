@@ -10,7 +10,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
-from data import ROOT
+from paths import ROOT
 from model import SUB
 from gen_feats import gen_features
 

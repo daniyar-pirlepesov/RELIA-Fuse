@@ -8,7 +8,7 @@ usage: DS=mhealth python mh_prep.py        -> data/mh/windows.npz, data/mh/norm.
 """
 import os, sys, zlib
 import numpy as np, pandas as pd
-from data import ROOT
+from paths import ROOT
 
 RAW = os.path.join(ROOT, "ext", "mhealth", "x", "MHEALTHDATASET")
 OUT = os.path.join(ROOT, "data", "mh")

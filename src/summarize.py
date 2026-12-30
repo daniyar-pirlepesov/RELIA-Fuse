@@ -8,7 +8,7 @@ M6 (silent faults, never seen) is reported separately.
 import os, glob, sys
 import numpy as np, pandas as pd
 from scipy.stats import wilcoxon
-from data import ROOT
+from paths import ROOT
 
 P2 = os.environ.get("DS") == "pamap2"
 R = os.path.join(ROOT, "results_p2" if P2 else "results")

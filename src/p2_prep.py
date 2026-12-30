@@ -9,10 +9,14 @@ Subjects 101-108 (109 has almost no protocol data), 12 protocol activities, 5 s 
 
 usage: python p2_prep.py            -> data/p2/streams_S.npz, data/p2/windows.npz, data/p2/norm.npz
        python p2_prep.py scen       -> data/p2/scen/{sc}_{sev}_s{seed}_S{i}.npz  (M2, M4, M5, M6)
+Existing scenario files are reused only if data/p2/scen/FINGERPRINT.json matches the SHA-256 of this script, the raw
+recordings and norm.npz. On a mismatch, or if files exist without a fingerprint (e.g. made by an earlier release), the
+script stops; move them away or set FORCE_REBUILD=1 to regenerate them.
 """
 import os, sys, zlib
 import numpy as np, pandas as pd
-from data import ROOT
+from paths import ROOT
+from fingerprint import fingerprint, check, write
 
 RAW = os.path.join(ROOT, "ext", "pamap2", "x", "PAMAP2_Dataset", "Protocol")
 OUT = os.path.join(ROOT, "data", "p2")
@@ -161,16 +165,22 @@ if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "scen":
         nm = dict(np.load(os.path.join(OUT, "norm.npz")))
         B = observed_bursts(S)
+        fpath = os.path.join(OUT, "scen", "FINGERPRINT.json")
+        fp = fingerprint(["p2_prep.py", "fingerprint.py"], [os.path.join(OUT, "norm.npz")] +
+                         [os.path.join(RAW, f"subject{s}.dat") for s in SUBJ], scen=SCEN, sevs=SEVS, seeds=SEEDS)
+        have = any(f.endswith(".npz") for f in os.listdir(os.path.join(OUT, "scen")))
+        reuse = check(fpath, fp, outputs_exist=have)
         for si, s in enumerate(S):
             for sc in SCEN:
                 for sev in SEVS:
                     for sd in SEEDS:
                         f = os.path.join(OUT, "scen", f"{sc}_{sev}_s{sd}_S{si}.npz")
-                        if os.path.exists(f):
+                        if reuse and os.path.exists(f):
                             continue
                         w = windows(corrupt(s, sc, sev, sd, si, B), nm)
                         np.savez(f, **{k: (v.astype(np.float16) if v.dtype == np.float32 else v) for k, v in w.items()})
             print("subject", si, "done", flush=True)
+        write(fpath, fp)
     else:
         nm = compute_norm(S)
         np.savez(os.path.join(OUT, "norm.npz"), **nm)

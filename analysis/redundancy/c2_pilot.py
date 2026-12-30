@@ -20,7 +20,7 @@ if ds.startswith("arm20"):
 else:
     os.environ["DS"] = ds
     sys.path.insert(0, RELIA_ROOT + r"\IF_fusion\src")
-    from data import ROOT
+    from paths import ROOT
     from gen_feats import gen_features
     W = np.load(os.path.join(ROOT, "data", "uf", "windows.npz") if ds == "ufro" else os.path.join(ROOT, "data", "windows", "labelled_s10.npz"))
     y, g = W["y"], W["cow"]

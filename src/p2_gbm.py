@@ -3,7 +3,7 @@ import os, json
 import numpy as np, joblib
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.utils.class_weight import compute_sample_weight
-from data import ROOT
+from paths import ROOT
 from metrics import macro_f1
 from p2_feats import p2_features
 from gen_feats import gen_features
