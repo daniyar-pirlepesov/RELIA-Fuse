@@ -143,7 +143,10 @@ def corrupt(s, sc, sev, seed, si, bursts):
                     x = s["hf"][a:b, g] if g < 3 else (s["hr"][a:b, None] if g == 3 else s["temp"][a:b])
                     x = x.copy()
                     sd = np.nanstd(x, 0, keepdims=True); kind = r.integers(3); n = len(x)
-                    if kind == 0: x[:] = x[int(r.integers(n))]
+                    if kind == 0:  # stuck: nearest fully observed row, written only into observed entries (masks unchanged)
+                        i0 = int(r.integers(n)); fin = np.isfinite(x); ok = np.flatnonzero(fin.all(1))
+                        if len(ok):
+                            val = x[ok[np.argmin(np.abs(ok - i0))]].copy(); x[:] = np.where(fin, val[None, :], x)
                     elif kind == 1: x += r.normal(0, 1, x.shape) * sd
                     else: x += np.linspace(0, 2, n)[:, None] * sd * r.choice([-1, 1])
                     if g < 3: s["hf"][a:b, g] = x

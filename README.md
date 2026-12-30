@@ -17,7 +17,7 @@ The tag `v1.0-submitted` is the exact code state of the originally submitted man
 | `analysis/pid/` | Comparison with partial information decomposition and conditional total correlation |
 | `analysis/kits53.csv` | Per-kit table (53 sensor kits) behind the rule figure |
 | `preregistration/` | The six time-stamped prediction files (rounds 1 to 6) and the SHA-256 hash of round 6, unchanged since they were written |
-| `figures/` | Script that draws all paper figures from the results, and the Inkscape finishing script |
+| `figures/` | Script that draws all paper figures, the saved scores it reads (`figures/data/`), and the Inkscape finishing script |
 
 ## Data
 
@@ -139,9 +139,33 @@ python check_fixes.py          # unit checks of the repairs listed below
 
 Training a model from scratch: `python train.py --variant relia --fold 0 --seed 0` (run names follow `<variant>[_K<kit>]_lf<label fraction>_f<fold>_s<seed>`).
 
+## Drawing the figures
+
+`figures/data/` holds the saved scores behind the four supplementary figures, so they can be drawn without a GPU, the datasets or the checkpoints. From the repository root:
+
+```
+python figures/make_figures.py figures/data analysis/kits53.csv figures_out
+```
+
+| Paper figure | Output file | Input |
+|---|---|---|
+| Fig. S1, MmCows robustness | `fig2_robustness.pdf` | `figures/data/results/scen_*.csv` |
+| Fig. S2, PAMAP2 robustness | `fig2_robustness_p2.pdf` | `figures/data/results_p2/scen_*.csv` |
+| Fig. S3, label efficiency | `fig4_label_efficiency.pdf` | `figures/data/runs/*/summary.json` (the same runs are in `checkpoints_MmCows.zip`; only the local path of the pre-training checkpoint was shortened) |
+| Fig. S4, learned reliability | `fig3_reliability.pdf` | `figures/data/results/rel_relia2_lf1.0.npz` |
+| Synergy-rule figure | `fig2_synergy_rule.pdf` | `analysis/kits53.csv` |
+
+The script also draws the overview figure and the graphical abstract; `figures/inkscape_finish.py` applies their final text spacing. It uses Arial if installed, otherwise Liberation Sans (the paper's figures use Liberation Sans).
+
+Each `scen_*.csv` row is one test set: method, held-out unit (`fold`), model seed, scenario, severity, scenario seed, macro-F1, balanced accuracy, ECE and negative log-likelihood. Method names: `relia3` RELIA-Fuse-H, `equal` Equal-Att, `concat` Concat, `tmc` TMC rule, `grid_tf` Grid Transformer, `grud` GRU-D, `gbm` features with gradient boosting, `noaug` first attention model without corruption training.
+
+- **MmCows** scores use the corrected M6 test sets and the repaired, retrained Grid Transformer and GRU-D. Averaged over cows and seeds they give the values of Table 1.
+- **PAMAP2** scores use the original baselines and the corrected M6 test sets.
+
 ## Changes since v1.0-submitted
 
 - **Silent stuck fault (M6) keeps validity masks.** The stuck branch of `Missingness._silent` (`data.py`) copied a whole donor row, NaNs included, so it could fill natural gaps or erase all observations. It now takes the nearest fully observed row and writes the stuck value only into observed entries. Masks and token ages are unchanged, and the random stream (which streams are faulted, fault types, noise, drift) is the same as before.
+- **The same correction for PAMAP2.** `p2_prep.py` had the same stuck fault, which mainly removed heart-rate readings; all 120 M6 test sets were affected. It now writes the stuck value only into observed entries. The saved models were re-evaluated without retraining. `mh_prep.py` and `ext_prep.py` keep the original line: MHEALTH and UFRO-Collar windows have no missing readings, so it does not change their masks.
 - **Injected-fault ground truth.** Every fault decision is logged (`results/m6_fault_manifest.csv`, from `gen_m6.py`); `detect_injected.py` scores the detectors against it with a paired clean/M6 design and reports false alarms per monitored hour.
 - **GRU-D and BRITS input decay.** `gx` and `bx` started at 0, at the kink of the ReLU, so the input-decay path received no gradient; `gx` now starts in the active region. The learned values are saved in `summary.json`.
 - **BRITS reverse pass.** The backward direction now receives the time to the next observation (`backward_gaps`) instead of the flipped time since the last one.

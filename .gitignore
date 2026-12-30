@@ -7,3 +7,6 @@ logs/
 *.npz
 *.npy
 *.pt
+# saved results that the figure script reads
+!figures/data/
+!figures/data/**
