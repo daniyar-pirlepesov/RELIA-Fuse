@@ -1,10 +1,12 @@
 # RELIA-Fuse
 
-Code for the paper **"RELIA-Fuse: Reliability-Aware Fusion of Multi-Rate Cattle Sensors and a Synergy Index for Choosing the Fusion Rule"** (submitted to *Information Fusion*).
+**The version used in the paper is [`v1.7-submitted`](https://github.com/daniyar-pirlepesov/RELIA-Fuse/releases/tag/v1.7-submitted).**
+
+Code for the paper **"RELIA-Fuse: Reliability-Aware Fusion of Multi-Rate Cattle Sensors and a Synergy Index for Choosing the Fusion Rule"**.
 
 RELIA-Fuse fuses cattle sensor streams at their native sampling rates (10 Hz to one reading per minute), gives each sensor an evidential (Dirichlet) opinion and a learned reliability, and combines the opinions by Dempster's rule or by attention. A synergy index, computed with gradient boosting before any fusion network is trained, chooses between the two rules for a given sensor kit.
 
-The tag `v1.0-submitted` is the exact code state of the originally submitted manuscript. The tag `v1.1-submitted` adds the corrections listed under [Changes since v1.0-submitted](#changes-since-v10-submitted) and the scripts used for the revised results.
+Earlier releases stay available because some of them hold files that the paper uses: the trained models are attached to `v1.0-submitted` and `v1.1-submitted`, and the records behind the statistical tables and the fault-detection table to `v1.2-submitted` and `v1.3-submitted`. [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
 
 ## Contents
 
@@ -134,7 +136,7 @@ python nested_train.py equal,concat,tmc 20    # inner-fold training runs -> runs
 python synergy.py "imu,uwb"    # synergy index of a sensor kit (one or more kits, streams comma-separated)
 python label_audit.py          # label purity per window; strict set -> data/strict_keep.npy (train.py --keep)
 python m4_check.py             # M4 thinning uses no random numbers: the three seeds give identical files
-python check_fixes.py          # unit checks of the repairs listed below
+python check_fixes.py          # unit checks of the repairs listed in CHANGELOG.md
 ```
 
 Training a model from scratch: `python train.py --variant relia --fold 0 --seed 0` (run names follow `<variant>[_K<kit>]_lf<label fraction>_f<fold>_s<seed>`).
@@ -162,36 +164,11 @@ Each `scen_*.csv` row is one test set: method, held-out unit (`fold`), model see
 - **MmCows** scores use the corrected M6 test sets and the repaired, retrained Grid Transformer and GRU-D. Averaged over cows and seeds they give the values of Table 1.
 - **PAMAP2** scores use the original baselines and the corrected M6 test sets.
 
-## Changes since v1.0-submitted
-
-- **Silent stuck fault (M6) keeps validity masks.** The stuck branch of `Missingness._silent` (`data.py`) copied a whole donor row, NaNs included, so it could fill natural gaps or erase all observations. It now takes the nearest fully observed row and writes the stuck value only into observed entries. Masks and token ages are unchanged, and the random stream (which streams are faulted, fault types, noise, drift) is the same as before.
-- **The same correction for PAMAP2.** `p2_prep.py` had the same stuck fault, which mainly removed heart-rate readings; all 120 M6 test sets were affected. It now writes the stuck value only into observed entries. The saved models were re-evaluated without retraining. `mh_prep.py` and `ext_prep.py` keep the original line: MHEALTH and UFRO-Collar windows have no missing readings, so it does not change their masks.
-- **Injected-fault ground truth.** Every fault decision is logged (`results/m6_fault_manifest.csv`, from `gen_m6.py`); `detect_injected.py` scores the detectors against it with a paired clean/M6 design and reports false alarms per monitored hour.
-- **GRU-D and BRITS input decay.** `gx` and `bx` started at 0, at the kink of the ReLU, so the input-decay path received no gradient; `gx` now starts in the active region. The learned values are saved in `summary.json`.
-- **BRITS reverse pass.** The backward direction now receives the time to the next observation (`backward_gaps`) instead of the flipped time since the last one.
-- **Grid-TF observed flag.** An explicit ever-observed flag replaces `D < 599`, which was also true for streams never observed in the window.
-- **Gain@90 class set.** `risk_coverage` keeps the class set of the full held-out labels at every coverage level, so a class whose windows are all rejected counts as F1 = 0; `coverage_by_class` reports coverage per class. The earlier rule remains available as `fixed_labels=False`.
-- **Nested selection.** `nested_prep.py` and `nested_train.py` choose the fusion operator without the outer test cow (normalisation statistics, synergy index and inner training all exclude it); `train.py` gains `--windows`, `--keep`, `--train_cows`, `--val_cow`, `--test_cow` and `--out`.
-- **Exporter file name.** `analysis/kits/s9_export.py` wrote its compact table over `kits53_export.csv`; the compact table now goes to `kits53_compact.csv`, and `kits53_export.csv` keeps the full table read by `analysis/pid` and `analysis/redundancy`.
-
-## Changes for the third review round
-
-- **No silent reuse of outputs.** `eval_all.py` refuses an existing output tag unless `--resume` is given, and on resume checks the run record and the exact key set of each fold before skipping it. `gen_m6.py` and `nested_prep.py` store a fingerprint (SHA-256 of code and inputs) next to their outputs and stop on a mismatch (`fingerprint.py`).
-- **Per-fold nested synergy generator.** `nested_syn_perfold.py` computes the nested synergy index from per-fold normalised inputs with a fixed seven-class vocabulary, using only the nine non-outer cows, and includes the perturbation-invariance check.
-- **Complete command chain.** The README names each checkpoint archive and folder, gives the full method lists of `evalA`, `evalB`, `evalC` and GBM, and the Gain@90 command.
-
-## Changes in v1.7-submitted
-
-- **PAMAP2 test sets are never reused silently.** `p2_prep.py scen` skipped existing files, so M6 files made before `v1.6` survived a rerun. It now stores a fingerprint (SHA-256 of code, raw recordings and normalisation statistics) and stops if existing files have none or do not match; `FORCE_REBUILD=1` regenerates them.
-- **No MmCows files needed for the other datasets.** The project root moved to `paths.py`, so the scripts for PAMAP2, MHEALTH, DSADS, WISDM, UFRO-Collar and Arm20 no longer open the MmCows cache on import.
-- **Gain@90 removed from `mmcows_table.py`.** It used clean data and the earlier class rule.
-- **Ties in Gain@90.** Windows with equal confidence at the 90% cutoff are kept in the order returned by `numpy.argsort`, which can depend on the software and hardware, so the third decimal can change (MHEALTH Grid-TF: 0.0163 published, 0.0164 to 0.0170 with other orders).
-
 ## Citation
 
 Repository: https://github.com/daniyar-pirlepesov/RELIA-Fuse
 
-If you use this code, please cite the paper (reference to be added on acceptance).
+If you use this code, please cite it as given in [CITATION.cff](CITATION.cff) (GitHub: "Cite this repository"). The reference of the paper will be added on acceptance.
 
 ## Licence
 

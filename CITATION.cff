@@ -1,0 +1,37 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below."
+type: software
+title: "RELIA-Fuse"
+abstract: "Code for the paper 'RELIA-Fuse: Reliability-Aware Fusion of Multi-Rate Cattle Sensors and a Synergy Index for Choosing the Fusion Rule'."
+version: v1.7-submitted
+date-released: 2026-12-30
+license: MIT
+repository-code: "https://github.com/daniyar-pirlepesov/RELIA-Fuse"
+authors:
+  - family-names: "Pirlepesov"
+    given-names: "Daniyar Maratovich"
+    affiliation: "Department of Smart Farm, Gyeongsang National University"
+  - family-names: "Kang"
+    given-names: "Dae-Yeong"
+    affiliation: "Department of Smart Farm, Gyeongsang National University"
+  - family-names: "Ismail"
+    given-names: "Mohammad"
+    affiliation: "Department of Bio-systems Engineering, Gyeongsang National University"
+  - family-names: "Hanif"
+    given-names: "Usama"
+    affiliation: "Department of Bio-systems Engineering, Gyeongsang National University"
+  - family-names: "Kim"
+    given-names: "Seong-hun"
+    affiliation: "Department of Smart Farm, Gyeongsang National University"
+  - family-names: "Dasanayaka"
+    given-names: "Dasanayaka Lekamalage Vindya Sathsarani"
+    affiliation: "Department of Smart Farm, Gyeongsang National University"
+  - family-names: "Azuatalam"
+    given-names: "Reginald Gbenga"
+    affiliation: "Department of Bio-systems Engineering, Gyeongsang National University"
+  - family-names: "Jollibekov"
+    given-names: "Berdiyar"
+    affiliation: "Karakalpak State University named after Berdakh"
+  - family-names: "Kim"
+    given-names: "Hyeon-Tae"
+    affiliation: "Department of Bio-industrial Machinery Engineering, Gyeongsang National University, Institute of Smart Space Agriculture (ISSA)"
