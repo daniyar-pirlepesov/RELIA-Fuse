@@ -1,6 +1,6 @@
 # Changelog
 
-The version used in the paper is `v1.7-submitted`. Earlier releases and their files are unchanged. Dates are release dates (UTC).
+The version used in the paper is `v1.7-submitted`. Earlier releases and their files are unchanged. Dates are the original release dates (UTC). The releases were uploaded again on 31 December 2026 with unchanged files.
 
 ## On `main` after v1.7-submitted
 
