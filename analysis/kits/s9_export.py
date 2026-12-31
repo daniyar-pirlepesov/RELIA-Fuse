@@ -64,7 +64,7 @@ for _, k in AK.iterrows():
                      seeds=k.seeds, tmc=k.tmc, equal=k.equal, lavg=k.lavg, ind=k.ind, M=2, rate_div=rdiv, **out))
     assert abs(out["Syn_F1_GBM"] - k.syn) < 1e-9
 A = pd.concat([A51, pd.DataFrame(rows)], ignore_index=True)
-A["cattle"] = A.ds.isin(["mmcows", "ufro", "arm20c", "arm20e"]); A["prereg"] = A["round"].isin([2, 3, 4, 5, 6])
+A["cattle"] = A.ds.isin(["mmcows", "ufro", "arm20c", "arm20e"]); A["predicted"] = A["round"].isin([2, 3, 4, 5, 6])
 A["farm"] = A.ds.replace({"arm20c": "arm20", "arm20e": "arm20"})
 A["sign_right"] = (A.syn < 0) == (A.gap > 0)
 A.to_csv(os.path.join(V, "kits53_export.csv"), index=False)
@@ -83,7 +83,7 @@ AA = A.copy(); AA["ds"] = AA.farm
 out = []
 for p in preds:
     r = dict(predictor=p, rho_all=spearmanr(A[p], A.gap)[0], p_all=spearmanr(A[p], A.gap)[1], rho_cattle=spearmanr(Cc[p], Cc.gap)[0],
-             p_cattle=spearmanr(Cc[p], Cc.gap)[1], rho_human=spearmanr(H[p], H.gap)[0], rho_prereg=spearmanr(A[A.prereg][p], A[A.prereg].gap)[0])
+             p_cattle=spearmanr(Cc[p], Cc.gap)[1], rho_human=spearmanr(H[p], H.gap)[0], rho_predicted=spearmanr(A[A.predicted][p], A[A.predicted].gap)[0])
     if p in signable:
         r.update(sign_all=int(((A[p] < 0) == (A.gap > 0)).sum()), sign_cattle=int(((Cc[p] < 0) == (Cc.gap > 0)).sum()),
                  sf0_all=shortfall(A, A[p] < 0), sf0_cattle=shortfall(Cc, Cc[p] < 0))
@@ -95,7 +95,7 @@ print(AB.round(3).to_string())
 print("ref always D / A: all", round(shortfall(A, np.ones(len(A), bool)), 4), round(shortfall(A, np.zeros(len(A), bool)), 4),
       "| cattle", round(shortfall(Cc, np.ones(len(Cc), bool)), 4), round(shortfall(Cc, np.zeros(len(Cc), bool)), 4))
 # (3) round summaries
-for nm, S_ in (("round 6 (Arm20)", A[A["round"] == 6]), ("cattle 17", A[A.cattle]), ("human 36", H), ("all 53", A), ("pre-registered rounds 2-6", A[A.prereg])):
+for nm, S_ in (("round 6 (Arm20)", A[A["round"] == 6]), ("cattle 17", A[A.cattle]), ("human 36", H), ("all 53", A), ("rounds 2-6, predicted before results were read (22 pre-registered + 15 blind)", A[A.predicted])):
     rs = spearmanr(S_.syn, S_.gap) if len(S_) > 2 else (np.nan, np.nan)
     print(f"{nm}: kits {len(S_)} Spearman {rs[0]:.2f} p {rs[1]:.2g} sign right {int(S_.sign_right.sum())} | shortfall synergy "
           f"{shortfall(S_, S_.syn < 0):.4f} always D {shortfall(S_, np.ones(len(S_), bool)):.4f} always A {shortfall(S_, np.zeros(len(S_), bool)):.4f}")

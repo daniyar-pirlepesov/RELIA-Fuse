@@ -14,7 +14,7 @@ Predictors (all from out-of-group feature models, no fusion network):
  g redundancy     mean pairwise agreement of single-modality GBM argmax predictions
  h rate_div       log10(max/min sampling period) of the kit
 All F1 and LL are computed per held-out group and averaged, as in synergy.py.
-For every predictor: Spearman with the gap (all 51, cattle 15, human 36, pre-registered rounds 2-5 = 35 kits),
+For every predictor: Spearman with the gap (all 51, cattle 15, human 36, rounds 2-5 = 35 kits predicted before results were read: 20 pre-registered + 15 blind),
 sign-rule accuracy (zero threshold; only for synergy-type predictors), and leave-one-dataset-out (LODO) shortfall:
 threshold and direction fitted on the other datasets (minimising mean shortfall), applied to the held-out dataset.
 """
@@ -95,7 +95,7 @@ def lodo(R, x):
 if __name__ == "__main__":
     R = pd.read_csv(sys.argv[1] if len(sys.argv) > 1 else os.path.join(OD, "syn_ci.csv"))
     SUF = sys.argv[2] if len(sys.argv) > 2 else ""
-    R["cattle"] = R.ds.isin(["mmcows", "ufro"]); R["prereg"] = R["round"].isin([2, 3, 4, 5])
+    R["cattle"] = R.ds.isin(["mmcows", "ufro"]); R["predicted"] = R["round"].isin([2, 3, 4, 5])
     rows = []
     have_lr = True
     for _, r in R.iterrows():
@@ -122,7 +122,7 @@ if __name__ == "__main__":
         if R[p].isna().any():
             continue
         rec = dict(predictor=p)
-        for nm, S in (("all", R), ("cattle", R[R.cattle]), ("human", R[~R.cattle]), ("prereg", R[R.prereg])):
+        for nm, S in (("all", R), ("cattle", R[R.cattle]), ("human", R[~R.cattle]), ("predicted", R[R.predicted])):
             if S[p].nunique() > 1:
                 rho, pv = spearmanr(S[p], S.gap); rec[f"rho_{nm}"] = rho; rec[f"p_{nm}"] = pv
             else:

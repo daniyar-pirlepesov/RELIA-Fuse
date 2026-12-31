@@ -321,7 +321,7 @@ A_HX = 0.20
 headline_fig(A_HX, "The sign of synergy picks the fusion rule",
              f"Cattle: Spearman $\\rho$ = {fmt(rho)}; right rule in {dec.right.sum()} of {len(dec)} decided kits")
 letter_fig(A_HX, "a")
-a.set_xlabel("Synergy index Syn (computed before training)")
+a.set_xlabel("Synergy index Syn")
 a.set_ylabel("Dempster minus attention (macro-F1)")
 # the only miss and the tie get a thin ring so their labels point at one unmistakable marker
 for _, r_ in pd.concat([miss, tie]).iterrows():

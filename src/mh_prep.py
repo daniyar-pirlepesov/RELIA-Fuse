@@ -56,7 +56,7 @@ def corrupt(s, sc, sev, seed, si):
     s = {"act": s["act"], "x": {m: v.copy() for m, v in s["x"].items()}}
     r = rng("mh", sc, sev, seed, si)
     T = len(s["act"])
-    if sc == "M2":  # bursts of 0.25-20 s until a fraction sev of each stream is lost; ECG rides on the chest unit
+    if sc == "M2":  # bursts of about 0.25-40 s until a fraction sev of each stream is lost; ECG rides on the chest unit
         pool = np.array([25, 50, 100, 250, 500])
         for m in ["chest", "ankle", "arm"]:
             lost, tgt = 0, int(sev * T)
